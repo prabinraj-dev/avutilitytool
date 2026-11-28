@@ -106,6 +106,34 @@
           </div>
         </div>
 
+        <div class="panel collapsible" data-collapse-id="finder" id="finderPanel">
+          <div class="panel-head">
+            <h2 class="panel-title">Find device on network</h2>
+            <button type="button" class="collapse-toggle" aria-expanded="true">Hide</button>
+          </div>
+          <div class="panel-body">
+            <p class="dt-hint">Finds devices this PC can&rsquo;t scan, such as one still on its factory IP address in another subnet. Connect it to this PC (directly or through a switch), press <strong>Listen</strong>, then unplug and replug the device or turn it off and on. Most devices announce their address within a few seconds.</p>
+            <form id="finderForm" class="finder-form">
+              <label class="grow">MAC address (full or just the first part)
+                <input type="text" id="finderMac" placeholder="00:10:7F  or  00:10:7F:8A:12:34" autocomplete="off" spellcheck="false" />
+              </label>
+              <label class="grow">Find a brand&rsquo;s MAC prefix
+                <input type="text" id="finderBrand" placeholder="e.g. Crestron, Extron, QSC" autocomplete="off" spellcheck="false" />
+              </label>
+              <label class="narrow">Listen for
+                <select id="finderSeconds"><option value="20">20 s</option><option value="30" selected>30 s</option><option value="60">60 s</option><option value="90">90 s</option></select>
+              </label>
+              <button type="submit" class="btn btn-primary" id="finderListen">Listen</button>
+              <button type="button" class="btn btn-secondary hidden" id="finderStop">Stop</button>
+            </form>
+            <div class="brand-chips" id="finderBrandChips"></div>
+            <label class="checkbox"><input type="checkbox" id="finderAdmin" checked /> Full listen (recommended): uses Windows Packet Monitor and asks once for administrator permission. Without it, only devices that announce a name (mDNS) are found, and without their MAC.</label>
+            <p class="dt-hint" id="finderStatus"></p>
+            <div id="finderResults"></div>
+            <div id="finderTemp"></div>
+          </div>
+        </div>
+
         <div class="panel">
           <h2 class="panel-title">Get device details</h2>
           <form id="detailsForm" class="details-form">
@@ -458,6 +486,7 @@
   <script src="app.js"></script>
   <script src="devices.js"></script>
   <script src="details.js"></script>
+  <script src="finder.js"></script>
   <script src="console.js"></script>
   <script src="control.js"></script>
   <script src="devicetest.js"></script>

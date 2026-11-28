@@ -28,9 +28,7 @@ const PROFILES = [
 ];
 
 // First three bytes of the MAC address -> maker (AV brands only; others show as unknown).
-const OUI = {
-  '00:10:7F': 'Crestron', '00:05:A6': 'Extron', '00:60:74': 'QSC', '00:60:9F': 'AMX', '00:90:5E': 'Biamp',
-};
+const OUI = { '00:10:7F': 'Crestron', 'C4:42:68': 'Crestron', '00:05:A6': 'Extron', '00:60:74': 'QSC', '58:85:6E': 'QSC' };
 
 const withTimeout = (promise, ms, label) => Promise.race([
   promise,
@@ -87,7 +85,7 @@ function rawHttp(ip, port, secure, path, headers) {
 // Gathers everything we can learn about one IP address.
 // creds: { username, password } typed by the user for this request only (never stored).
 async function getDetails({
-  ip, port, creds = {}, onProgress = () => {}, sessionFactory, skipSystem = false, portOverride, udpPortOverride = {}, fing = null,
+  ip, port, creds = {}, onProgress = () => {}, sessionFactory, skipSystem = false, portOverride, udpPortOverride = {}, fing = null, vendorOf = null,
 }) {
   if (!isValidIp(ip)) throw new Error('Enter a valid IP address, for example 192.168.1.50');
   const result = {
@@ -109,7 +107,7 @@ async function getDetails({
   if (!skipSystem) {
     const arp = await readArpTable().catch(() => ({}));
     result.mac = arp[ip] || '';
-    result.vendor = OUI[result.mac.slice(0, 8)] || '';
+    result.vendor = (vendorOf && result.mac && vendorOf(result.mac)) || OUI[result.mac.slice(0, 8)] || '';
   }
   if (!result.reachable) return result;
 

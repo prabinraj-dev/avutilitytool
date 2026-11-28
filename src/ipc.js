@@ -26,6 +26,13 @@ const fs = require('fs');
 const path = require('path');
 const { net, shell, safeStorage } = require('electron');
 const { fingDevices } = require('./probe/fing');
+const os = require('os');
+const { Capture, changeAddress } = require('./finder/capture');
+const { decodeCapture, summarizeDevices } = require('./finder/decode');
+const { listenMdns } = require('./finder/listen');
+const {
+  parseMacQuery, matchesPrefix, vendorOf, prefixesForBrand,
+} = require('./finder/mac');
 const { getDetails, mergeCommands } = require('./probe');
 const { createLibrary, prepareCommands, countCommands, OfflineError } = require('./probe/library');
 
@@ -131,6 +138,8 @@ function registerIpcHandlers({
   });
 
   // --- Get details: identify a device by IP (login is used for this request only, never stored) ---
+  const vendorLookup = async () => { const o = await loadOui().catch(() => null); return o ? (m) => vendorOf(o, m) : null; };
+
   // --- Optional Fing Local API (the key is kept encrypted with the OS keychain when available) ---
   const fingConfig = () => {
     const st = store.getSettings();
@@ -171,6 +180,7 @@ function registerIpcHandlers({
         port,
         creds: { username: username || '', password: password || '' },
         fing: fingConfig(),
+        vendorOf: await vendorLookup(),
         onProgress: (progress) => send('probe:progress', progress),
       });
       return { success: true, result };
@@ -188,7 +198,7 @@ function registerIpcHandlers({
     store.updateDevice(deviceId, { info: { ...(device.info || {}), reading: true } });
     send('devices:infoUpdate', { id: deviceId });
     try {
-      const result = await getDetails({ ip: device.ip, port: device.port, fing: fingConfig() });
+      const result = await getDetails({ ip: device.ip, port: device.port, fing: fingConfig(), vendorOf: await vendorLookup() });
       const still = store.listDevices().find((d) => d.id === deviceId);
       if (still) store.updateDevice(deviceId, { info: { ...(result.summary || { reachable: false, checkedAt: Date.now() }), reading: false } });
     } catch (e) {
@@ -222,6 +232,34 @@ function registerIpcHandlers({
       return { online: true, found: false, error: err.message };
     }
   };
+  // MAC vendor list (IEEE): downloaded from the protocol library once, then kept on this PC.
+  const ouiPath = path.join(app.getPath('userData'), 'mac-vendors.json');
+  let ouiCache = null;
+  async function loadOui() {
+    if (ouiCache) return ouiCache;
+    let stale = true;
+    try {
+      const st = fs.statSync(ouiPath);
+      ouiCache = JSON.parse(fs.readFileSync(ouiPath, 'utf8'));
+      stale = Date.now() - st.mtimeMs > 30 * 24 * 3600 * 1000;
+    } catch (e) { ouiCache = null; }
+    if (ouiCache && !stale) return ouiCache;
+    const base = libraryBaseUrl();
+    if (!base) return ouiCache;
+    try {
+      const res = await net.fetch(`${base}oui.json`, { cache: 'no-store' });
+      if (res.status === 200) {
+        const text = await res.text();
+        const data = JSON.parse(text);
+        if (data && typeof data === 'object' && Object.keys(data).length > 1000) {
+          ouiCache = data;
+          fs.writeFile(ouiPath, text, () => {});
+        }
+      }
+    } catch (e) { /* offline: keep the copy we have, if any */ }
+    return ouiCache;
+  }
+
   ipcMain.handle('probe:lookup', async (_e, params) => {
     const r = await lookupCommands(params || {});
     return {
@@ -261,6 +299,73 @@ function registerIpcHandlers({
     if (!q) return false;
     shell.openExternal(`https://www.google.com/search?q=${encodeURIComponent(`${q} RS232 LAN control protocol commands`)}`);
     return true;
+  });
+
+  // --- Find device on network (partial MAC search) ---------------------------------
+  const capture = new Capture();
+  const ownMacs = () => Object.values(os.networkInterfaces()).flat().map((i) => (i.mac || '').toUpperCase()).filter((m) => m && m !== '00:00:00:00:00:00');
+  ipcMain.handle('finder:adapters', () => Object.entries(os.networkInterfaces())
+    .map(([name, list]) => ({ name, addresses: list.filter((i) => i.family === 'IPv4' && !i.internal).map((i) => ({ ip: i.address, mask: i.netmask })) }))
+    .filter((a) => a.addresses.length));
+  ipcMain.handle('finder:vendors', async () => ({ ready: !!(await loadOui()) }));
+  ipcMain.handle('finder:brand', async (_e, text) => {
+    const o = await loadOui();
+    return o ? { online: true, prefixes: prefixesForBrand(o, text) } : { online: false, prefixes: [] };
+  });
+  ipcMain.handle('finder:stop', () => { capture.stop(); return true; });
+  ipcMain.handle('finder:start', async (_e, { mac, seconds = 30, admin = true }) => {
+    const q = parseMacQuery(mac);
+    if (!q.valid) return { ok: false, error: q.message };
+    const secs = Math.min(120, Math.max(10, Number(seconds) || 30));
+    const oui = await loadOui().catch(() => null);
+    const tick = (left) => send('finder:progress', { left, total: secs });
+    const [cap, mdns] = await Promise.all([
+      admin ? capture.run({ seconds: secs, onTick: tick }) : Promise.resolve({ ok: false, skipped: true }),
+      listenMdns({ seconds: admin ? Math.min(secs, 12) : Math.min(secs, 15) }).catch(() => []),
+    ]);
+    let devices = [];
+    if (cap.ok) {
+      devices = summarizeDevices(decodeCapture(cap.data, { ignoreMacs: ownMacs() }))
+        .map((d) => ({ ...d, vendor: vendorOf(oui, d.mac), match: !!q.prefix && matchesPrefix(d.mac, q.prefix) }));
+      if (q.prefix) devices.sort((a, b) => b.match - a.match);
+    }
+    return {
+      ok: true,
+      captured: !!cap.ok,
+      declined: !!cap.declined,
+      captureError: cap.ok || cap.skipped ? '' : (cap.declined ? '' : cap.error || ''),
+      prefix: q.prefix,
+      vendorsReady: !!oui,
+      devices,
+      matches: devices.filter((d) => d.match).length,
+      mdns,
+    };
+  });
+  // Temporary second IP on this PC, in the device's subnet (kept in settings so it can be removed later).
+  ipcMain.handle('finder:connect', async (_e, { adapter, deviceIp }) => {
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(deviceIp || ''));
+    if (!m) return { ok: false, error: 'Invalid device address' };
+    const net24 = `${m[1]}.${m[2]}.${m[3]}`;
+    const iface = (os.networkInterfaces()[adapter] || []).filter((i) => i.family === 'IPv4');
+    if (iface.some((i) => i.address.startsWith(`${net24}.`))) return { ok: true, already: true };
+    const last = Number(m[4]);
+    const pick = [250, 251, 249, 248, 252].find((n) => n !== last) || 247;
+    const ip = `${net24}.${pick}`;
+    const r = await changeAddress({ action: 'add', adapter, ip });
+    if (r.ok) {
+      const list = (store.getSettings().tempAddresses || []).filter((a) => !(a.adapter === adapter && a.ip === ip));
+      store.setSettings({ tempAddresses: [...list, { adapter, ip, deviceIp, addedAt: Date.now() }] });
+    }
+    return { ...r, ip };
+  });
+  ipcMain.handle('finder:tempAddresses', () => store.getSettings().tempAddresses || []);
+  ipcMain.handle('finder:disconnect', async (_e, { adapter, ip }) => {
+    const r = await changeAddress({ action: 'remove', adapter, ip });
+    if (r.ok || /not found|element not found/i.test(r.error || '')) {
+      store.setSettings({ tempAddresses: (store.getSettings().tempAddresses || []).filter((a) => !(a.adapter === adapter && a.ip === ip)) });
+      return { ok: true };
+    }
+    return r;
   });
 
   // --- Command mapping matrix -------------------------------------------------------

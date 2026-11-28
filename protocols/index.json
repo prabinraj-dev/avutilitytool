@@ -34,5 +34,6 @@
     "crestron": "crestron.json",
     "amx": "amx.json",
     "harman amx": "amx.json"
-  }
+  },
+  "oui": "oui.json"
 }

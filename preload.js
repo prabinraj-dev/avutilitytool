@@ -62,6 +62,17 @@ contextBridge.exposeInMainWorld('api', {
   control: {
     trigger: (deviceId, command) => ipcRenderer.invoke('control:trigger', { deviceId, command }),
   },
+  finder: {
+    adapters: () => ipcRenderer.invoke('finder:adapters'),
+    vendors: () => ipcRenderer.invoke('finder:vendors'),
+    brand: (text) => ipcRenderer.invoke('finder:brand', text),
+    start: (params) => ipcRenderer.invoke('finder:start', params),
+    stop: () => ipcRenderer.invoke('finder:stop'),
+    connect: (params) => ipcRenderer.invoke('finder:connect', params),
+    disconnect: (params) => ipcRenderer.invoke('finder:disconnect', params),
+    tempAddresses: () => ipcRenderer.invoke('finder:tempAddresses'),
+    onProgress: subscribe('finder:progress'),
+  },
   fing: {
     set: (cfg) => ipcRenderer.invoke('fing:set', cfg),
     test: () => ipcRenderer.invoke('fing:test'),
