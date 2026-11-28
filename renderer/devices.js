@@ -11,6 +11,23 @@
     return String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
   }
 
+  // Model / firmware / serial / MAC / protocol read from the device (kept on the device record).
+  function infoHtml(d) {
+    const i = d.info;
+    if (!i) return '<span class="info-sub">Not read yet</span>';
+    if (i.reading) return '<span class="info-reading">Reading details\u2026</span>';
+    if (i.reachable === false) return '<span class="info-sub">No answer when last checked</span>';
+    const title = [i.manufacturer, i.model].filter(Boolean).join(' ') || i.name || i.description || 'Unknown device';
+    const lines = [
+      i.firmware ? `Firmware ${esc(i.firmware)}` : '',
+      i.serial ? `S/N ${esc(i.serial)}` : '',
+      i.mac ? `MAC <span class="mono">${esc(i.mac)}</span>` : '',
+      i.protocol ? `Protocol: ${esc(i.protocol)}${i.controlPort ? ` (port ${esc(i.controlPort)})` : ''}` : '',
+    ].filter(Boolean);
+    return `<div class="info-title">${esc(title)}</div>${lines.length ? `<div class="info-sub">${lines.join(' \u00B7 ')}</div>` : ''}`
+      + (i.needsLogin ? '<button type="button" class="link-btn login-device" data-id="' + esc(d.id) + '">Login needed for more \u2192</button>' : '');
+  }
+
   // ---------- known devices table ----------
   function renderDeviceTable(devices) {
     const body = $('deviceTableBody');
@@ -25,14 +42,23 @@
       <tr data-id="${esc(d.id)}">
         <td><span class="status-dot ${statusDotClass(d.status)}"></span>${esc(d.status || 'unknown')}</td>
         <td>${esc(d.name)}</td>
-        <td class="mono">${esc(d.ip)}:${esc(d.port)}</td>
-        <td>${esc(String(d.protocol).toUpperCase())}</td>
+        <td class="mono">${esc(d.ip)}:${esc(d.port)}<div class="info-sub">${esc(String(d.protocol).toUpperCase())}</div></td>
+        <td class="info-cell">${infoHtml(d)}</td>
         <td>${esc(d.room) || '\u2014'}</td>
         <td>${d.lastSeen ? esc(new Date(d.lastSeen).toLocaleTimeString()) : '\u2014'}</td>
-        <td class="row-actions"><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Get details</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></td>
+        <td class="row-actions"><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></td>
       </tr>
     `).join('');
 
+    body.querySelectorAll('.refresh-device').forEach((btn) => {
+      btn.addEventListener('click', () => { btn.disabled = true; window.api.probe.refreshDevice(btn.dataset.id); });
+    });
+    body.querySelectorAll('.login-device').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const device = AppState.devices.find((d) => d.id === btn.dataset.id);
+        if (device && window.DeviceDetails) window.DeviceDetails.open({ ip: device.ip, port: device.port, deviceId: device.id });
+      });
+    });
     body.querySelectorAll('.details-device').forEach((btn) => {
       btn.addEventListener('click', () => {
         const device = AppState.devices.find((d) => d.id === btn.dataset.id);
@@ -210,6 +236,12 @@
 
   function init() {
     AppState.onDevicesChange(renderDeviceTable);
+    // Details read in the background after a device is added (or refreshed).
+    let infoTimer = null;
+    window.api.devices.onInfoUpdate(() => {
+      clearTimeout(infoTimer);
+      infoTimer = setTimeout(() => refreshDevices(), 100);
+    });
     renderDeviceTable(AppState.devices);
     renderNetworkChips();
 

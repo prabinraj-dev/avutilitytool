@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('api', {
     update: (id, patch) => ipcRenderer.invoke('devices:update', { id, patch }),
     remove: (id) => ipcRenderer.invoke('devices:remove', id),
     onStatusUpdate: subscribe('devices:statusUpdate'),
+    onInfoUpdate: subscribe('devices:infoUpdate'),
   },
   discovery: {
     scan: (params) => ipcRenderer.invoke('discovery:scan', params),
@@ -40,6 +41,7 @@ contextBridge.exposeInMainWorld('api', {
     details: (params) => ipcRenderer.invoke('probe:details', params),
     applyCommands: (params) => ipcRenderer.invoke('probe:applyCommands', params),
     lookup: (params) => ipcRenderer.invoke('probe:lookup', params),
+    refreshDevice: (deviceId) => ipcRenderer.invoke('probe:refreshDevice', deviceId),
     searchWeb: (text) => ipcRenderer.invoke('probe:searchWeb', { text }),
     onProgress: subscribe('probe:progress'),
   },
@@ -59,6 +61,10 @@ contextBridge.exposeInMainWorld('api', {
   },
   control: {
     trigger: (deviceId, command) => ipcRenderer.invoke('control:trigger', { deviceId, command }),
+  },
+  fing: {
+    set: (cfg) => ipcRenderer.invoke('fing:set', cfg),
+    test: () => ipcRenderer.invoke('fing:test'),
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),

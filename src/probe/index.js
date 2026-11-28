@@ -1,6 +1,10 @@
 const http = require('http');
 const https = require('https');
 const { Session } = require('./session');
+const { readSnmp } = require('./snmp');
+const { readUpnp } = require('./upnp');
+const { readBanner } = require('./banner');
+const { readFing } = require('./fing');
 const { pingHost, readArpTable } = require('../net/ping');
 const {
   probePorts, reverseLookup, DEFAULT_PORTS, SERVICE_NAMES, isValidIp,
@@ -83,7 +87,7 @@ function rawHttp(ip, port, secure, path, headers) {
 // Gathers everything we can learn about one IP address.
 // creds: { username, password } typed by the user for this request only (never stored).
 async function getDetails({
-  ip, port, creds = {}, onProgress = () => {}, sessionFactory, skipSystem = false, portOverride,
+  ip, port, creds = {}, onProgress = () => {}, sessionFactory, skipSystem = false, portOverride, udpPortOverride = {}, fing = null,
 }) {
   if (!isValidIp(ip)) throw new Error('Enter a valid IP address, for example 192.168.1.50');
   const result = {
@@ -112,9 +116,15 @@ async function getDetails({
   const openList = result.openPorts.map((p) => p.port);
   const real = (p) => (portOverride && portOverride[p]) || p; // tests map well-known ports to local fakes
 
-  onProgress({ step: 'Reading the device web page…' });
+  onProgress({ step: 'Reading system information (web page, SNMP, UPnP)…' });
   const webPorts = openList.filter((p) => [80, 443, 8080].includes(p));
-  result.web = (await Promise.all(webPorts.map((p) => httpInfo(ip, real(p), creds)))).filter(Boolean).map((w, i) => ({ ...w, port: webPorts[i] }));
+  // SNMP and UPnP run in the background while the protocol checks below talk to the device.
+  const systemInfo = Promise.all([
+    readSnmp(ip, { port: udpPortOverride[161] || 161 }).catch(() => null),
+    readUpnp(ip, { port: udpPortOverride[1900] || 1900 }).catch(() => null),
+  ]);
+  const web = await Promise.all(webPorts.map((p) => httpInfo(ip, real(p), creds)));
+  result.web = web.filter(Boolean).map((w, i) => ({ ...w, port: webPorts[i] }));
 
   for (const profile of PROFILES) {
     if (!profile.ports.some((p) => openList.includes(p))) continue;
@@ -139,6 +149,17 @@ async function getDetails({
     } catch (e) { /* this profile didn't answer; try the next */ }
   }
 
+  [result.snmp, result.upnp] = await systemInfo;
+  if (fing) {
+    try { result.fing = await readFing(fing, { ip, mac: result.mac }); } catch (e) { result.fingError = e.message; }
+  }
+
+  // Unknown device with a text control port: record what it says when we connect.
+  if (!result.matches.length) {
+    const textPort = [23, 5000, 4999, 2001, 10001, 50000].find((p) => openList.includes(p));
+    if (textPort) result.banner = await readBanner(ip, textPort, { realPort: real(textPort) });
+  }
+
   // Details learned from the device itself win over the generic ones.
   const best = result.matches.find((m) => !m.needsLogin) || result.matches[0];
   if (best) {
@@ -146,8 +167,37 @@ async function getDetails({
     if (best.fields.manufacturer && !result.vendor) result.vendor = best.fields.manufacturer;
     if (best.fields.hostname && !result.hostname) result.hostname = best.fields.hostname;
   }
+  result.summary = summarize(result, best);
   result.needsLogin = result.matches.some((m) => m.needsLogin) || (!result.matches.length && result.web.some((w) => w.needsLogin));
   return result;
+}
+
+// One line per fact, taking the most specific source first:
+// the device's own protocol, then SNMP, then UPnP, then the network.
+function summarize(result, best) {
+  const f = (best && best.fields) || {};
+  const sn = result.snmp || {};
+  const up = result.upnp || {};
+  const fg = result.fing || {};
+  const pick = (...vals) => vals.find((v) => v && String(v).trim()) || '';
+  const web = result.web.find((w) => w.title) || {};
+  return {
+    manufacturer: pick(f.manufacturer, sn.manufacturer, fg.make, up.manufacturer, result.vendor),
+    model: pick(f.model, sn.model, fg.model, up.model),
+    serial: pick(f.serial, sn.serial, up.serial),
+    firmware: pick(f.firmware, sn.firmware, up.firmware),
+    name: pick(f.name, fg.name, up.friendlyName, sn.name, result.hostname),
+    type: pick(fg.type, up.deviceType),
+    mac: pick(result.mac, f.mac, sn.mac, fg.mac),
+    ip: result.ip,
+    protocol: best ? best.name : '',
+    profileId: best ? best.profileId : '',
+    controlPort: best ? best.port : null,
+    description: pick(sn.description, result.banner && result.banner.text, web.title),
+    needsLogin: !!result.needsLogin,
+    reachable: !!result.reachable,
+    checkedAt: result.checkedAt,
+  };
 }
 
 // Merges a downloaded command set into a device's saved buttons without

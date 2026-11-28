@@ -76,14 +76,40 @@
     }
     const ports = result.openPorts.map((p) => `<span class="mono">${esc(p.port)}</span>${p.service ? ` ${esc(p.service)}` : ''}`).join(', ');
     const web = result.web.map((w) => `port ${esc(w.port)}: ${esc(w.title || w.server || `HTTP ${w.status}`)}${w.needsLogin ? ' (login required)' : ''}`).join('<br>');
-    const summary = kv([
+    const sm = result.summary || {};
+    const mac = sm.mac || result.mac;
+    const summary = `<div class="details-section"><h4>Summary</h4>${kv([
+      ['Manufacturer', esc(sm.manufacturer || result.vendor)],
+      ['Model', esc(sm.model)],
+      ['Serial number', esc(sm.serial)],
+      ['Firmware', esc(sm.firmware)],
+      ['Device name', esc(sm.name)],
+      ['Device type', esc(sm.type)],
       ['IP address', `<span class="mono">${esc(result.ip)}</span>`],
-      ['MAC address', result.mac ? `<span class="mono">${esc(result.mac)}</span>` : 'Not available (the device is on another subnet, or did not report it)'],
-      ['Manufacturer', esc(result.vendor)],
+      ['MAC address', mac ? `<span class="mono">${esc(mac)}</span>` : 'Not available (the device is on another subnet, or did not report it)'],
       ['Host name', esc(result.hostname)],
+      ['Control protocol', sm.protocol ? `${esc(sm.protocol)}${sm.controlPort ? ` \u2014 port <span class="mono">${esc(sm.controlPort)}</span>` : ''}` : 'Not recognised'],
       ['Open ports', ports || 'None of the common AV control ports are open'],
       ['Web page', web],
-    ]);
+    ])}</div>`;
+    const section = (title, rows) => {
+      const shown = rows.filter(([, v]) => v);
+      return shown.length ? `<div class="details-section"><h4>${title}</h4>${kv(shown.map(([k, v]) => [k, esc(v)]))}</div>` : '';
+    };
+    const sn = result.snmp || {};
+    const up = result.upnp || {};
+    const fg = result.fing || {};
+    const extra = section('System information (SNMP)', [
+      ['Description', sn.description], ['Name', sn.name], ['Manufacturer', sn.manufacturer], ['Model', sn.model], ['Serial number', sn.serial],
+      ['Firmware', sn.firmware], ['Hardware', sn.hardware], ['MAC address', sn.mac], ['Location', sn.location], ['Contact', sn.contact], ['Up time', sn.uptime],
+    ]) + section('Network description (UPnP)', [
+      ['Name', up.friendlyName], ['Manufacturer', up.manufacturer], ['Model', up.model], ['Serial number', up.serial], ['Firmware', up.firmware],
+      ['Device type', up.deviceType], ['Server', up.server],
+    ]) + section('Fing', [
+      ['Name', fg.name], ['Make', fg.make], ['Model', fg.model], ['Type', fg.type], ['MAC address', fg.mac], ['State', fg.state],
+      ['First seen', fg.firstSeen], ['Last changed', fg.lastChanged],
+    ]) + (result.fingError ? `<p class="dt-hint">Fing: ${esc(result.fingError)}</p>` : '')
+      + section('Greeting on connect', [[`Port ${result.banner ? result.banner.port : ''}`, result.banner && result.banner.text]]);
     const none = result.matches.length ? '' : `
       <div class="details-match">
         <h4><span>Device type not recognised</span></h4>
@@ -91,7 +117,7 @@
         <div class="details-lookup" id="detailsLookupNone"></div>
         ${result.needsLogin ? loginHtml('Its web page asks for a user name and password.', false) : ''}
       </div>`;
-    shell(`${summary}${result.matches.map(matchHtml).join('')}${none}
+    shell(`${summary}${result.matches.map(matchHtml).join('')}${none}${extra}
       <div class="details-actions"><button type="button" class="btn btn-secondary btn-sm" id="detailsRetry">Check again</button><span class="dt-hint" id="detailsNote"></span></div>`);
 
     $('detailsRetry').addEventListener('click', () => run({}));
@@ -194,6 +220,9 @@
     if (!res.success) {
       shell(`<p class="set-line">${esc(res.error || 'Could not check this device.')}</p>`);
       return;
+    }
+    if (request.deviceId && res.result.summary && AppState.devices.some((d) => d.id === request.deviceId)) {
+      window.api.devices.update(request.deviceId, { info: { ...res.result.summary, reading: false } }).then(() => refreshDevices());
     }
     renderResult(res.result);
   }

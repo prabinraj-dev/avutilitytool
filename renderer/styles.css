@@ -328,6 +328,19 @@ textarea { resize: vertical; font-family: var(--mono); }
 .color-preview-row { display: flex; align-items: center; gap: 12px; }
 .color-preview { min-width: 140px; pointer-events: none; }
 
+.info-cell { min-width: 220px; }
+.info-title { font-weight: 600; font-size: 13px; }
+.info-sub { color: var(--text-dim); font-size: 11.5px; margin-top: 2px; line-height: 1.45; }
+.info-reading { color: var(--accent-text); font-size: 12px; }
+.link-btn { background: none; border: 0; padding: 0; margin-top: 3px; color: var(--accent-text); font-size: 11.5px; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.details-section { margin-top: 14px; }
+.details-section h4 { margin: 0 0 8px; font-size: 12.5px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.fing-form { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0 12px; }
+.fing-form .grow { flex: 1; min-width: 180px; }
+.fing-form .narrow { width: 110px; }
+
 /* ---------- discovery ---------- */
 .scan-progress { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 12.5px; color: var(--text-dim); }
 .progress-track { flex: 1; height: 6px; background: var(--panel-alt); border-radius: 999px; overflow: hidden; }

@@ -119,7 +119,7 @@
           <h2 class="panel-title">Known devices <span class="count-pill" id="deviceCount">0</span></h2>
           <table class="device-table">
             <thead>
-              <tr><th>Status</th><th>Name</th><th>IP : Port</th><th>Protocol</th><th>Room / zone</th><th>Last seen</th><th></th></tr>
+              <tr><th>Status</th><th>Name</th><th>IP : Port</th><th>Device info</th><th>Room / zone</th><th>Last seen</th><th></th></tr>
             </thead>
             <tbody id="deviceTableBody"></tbody>
           </table>
@@ -398,6 +398,24 @@
             <button id="updCheckBtn" class="btn btn-secondary" type="button">Check for updates</button>
             <button id="updDownloadBtn" class="btn btn-primary hidden" type="button">View update</button>
             <button id="updInstallBtn" class="btn btn-primary hidden" type="button">Restart &amp; install</button>
+          </div>
+        </div>
+
+        <div class="panel set-card">
+          <div class="dt-head">
+            <h2 class="panel-title">Fing (optional)</h2>
+            <span class="badge badge-idle" id="fingStatus"><i></i><span>Not set up</span></span>
+          </div>
+          <p class="set-line">If you use Fing Desktop, Fing Agent or a Fingbox, the app can also show Fing&rsquo;s make, model and device type for each device. In Fing, turn on <strong>Local API</strong> (Fing Desktop: your name &gt; Preferences &gt; Local API) and copy its port and API key here.</p>
+          <form id="fingForm" class="fing-form">
+            <label class="grow">Fing address<input type="text" id="fingHost" placeholder="127.0.0.1 (Fing Desktop on this PC)" autocomplete="off" spellcheck="false" /></label>
+            <label class="narrow">Port<input type="number" id="fingPort" min="1" max="65535" placeholder="49090" /></label>
+            <label class="grow">API key<input type="password" id="fingKey" autocomplete="off" placeholder="" /></label>
+          </form>
+          <div class="set-actions">
+            <button type="button" class="btn btn-primary" id="fingSave">Save &amp; test</button>
+            <button type="button" class="btn btn-ghost" id="fingClear">Remove</button>
+            <span class="dt-hint" id="fingMessage"></span>
           </div>
         </div>
 

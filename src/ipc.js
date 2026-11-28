@@ -24,7 +24,8 @@ const EDITABLE_SETTINGS = ['autoCheckUpdates']; // the update source is built in
 const { LinkManager } = require('./link');
 const fs = require('fs');
 const path = require('path');
-const { net, shell } = require('electron');
+const { net, shell, safeStorage } = require('electron');
+const { fingDevices } = require('./probe/fing');
 const { getDetails, mergeCommands } = require('./probe');
 const { createLibrary, prepareCommands, countCommands, OfflineError } = require('./probe/library');
 
@@ -53,7 +54,12 @@ function registerIpcHandlers({
 
   // --- Devices -------------------------------------------------------
   ipcMain.handle('devices:list', () => store.listDevices());
-  ipcMain.handle('devices:add', (_e, device) => store.addDevice(device));
+  ipcMain.handle('devices:add', (_e, device) => {
+    const record = store.addDevice(device);
+    // Read its model, firmware, serial number, MAC and protocol in the background.
+    setTimeout(() => refreshDevice(record.id), 50);
+    return record;
+  });
   ipcMain.handle('devices:update', (_e, { id, patch }) => store.updateDevice(id, patch));
   ipcMain.handle('devices:remove', (_e, id) => {
     store.removeDevice(id);
@@ -125,12 +131,46 @@ function registerIpcHandlers({
   });
 
   // --- Get details: identify a device by IP (login is used for this request only, never stored) ---
+  // --- Optional Fing Local API (the key is kept encrypted with the OS keychain when available) ---
+  const fingConfig = () => {
+    const st = store.getSettings();
+    if (!st.fingHost || !st.fingKey) return null;
+    let key = '';
+    try {
+      key = st.fingKey.startsWith('enc:') && safeStorage.isEncryptionAvailable()
+        ? safeStorage.decryptString(Buffer.from(st.fingKey.slice(4), 'base64'))
+        : st.fingKey.replace(/^plain:/, '');
+    } catch (e) { return null; }
+    return { host: st.fingHost, port: Number(st.fingPort) || 49090, key };
+  };
+  ipcMain.handle('fing:set', (_e, { host, port, key }) => {
+    const patch = { fingHost: String(host || '').trim().slice(0, 120), fingPort: Number(port) || 49090 };
+    if (typeof key === 'string' && key.trim()) {
+      const k = key.trim();
+      patch.fingKey = safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(k).toString('base64')}` : `plain:${k}`;
+    }
+    if (!patch.fingHost) patch.fingKey = '';
+    store.setSettings(patch);
+    return true;
+  });
+  ipcMain.handle('fing:test', async () => {
+    const cfg = fingConfig();
+    if (!cfg) return { success: false, error: 'Enter the Fing address and API key first.' };
+    try {
+      const devices = await fingDevices(cfg);
+      return { success: true, count: devices.length };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  });
+
   ipcMain.handle('probe:details', async (_e, { ip, port, username, password }) => {
     try {
       const result = await getDetails({
         ip: String(ip || '').trim(),
         port,
         creds: { username: username || '', password: password || '' },
+        fing: fingConfig(),
         onProgress: (progress) => send('probe:progress', progress),
       });
       return { success: true, result };
@@ -138,6 +178,28 @@ function registerIpcHandlers({
       return { success: false, error: err.message };
     }
   });
+
+  // Reads a saved device's details in the background and keeps a summary on the device.
+  const refreshing = new Set();
+  async function refreshDevice(deviceId) {
+    const device = store.listDevices().find((d) => d.id === deviceId);
+    if (!device || refreshing.has(deviceId)) return;
+    refreshing.add(deviceId);
+    store.updateDevice(deviceId, { info: { ...(device.info || {}), reading: true } });
+    send('devices:infoUpdate', { id: deviceId });
+    try {
+      const result = await getDetails({ ip: device.ip, port: device.port, fing: fingConfig() });
+      const still = store.listDevices().find((d) => d.id === deviceId);
+      if (still) store.updateDevice(deviceId, { info: { ...(result.summary || { reachable: false, checkedAt: Date.now() }), reading: false } });
+    } catch (e) {
+      const still = store.listDevices().find((d) => d.id === deviceId);
+      if (still) store.updateDevice(deviceId, { info: { ...(still.info || {}), reading: false, error: e.message, checkedAt: Date.now() } });
+    } finally {
+      refreshing.delete(deviceId);
+      send('devices:infoUpdate', { id: deviceId });
+    }
+  }
+  ipcMain.handle('probe:refreshDevice', (_e, deviceId) => { refreshDevice(deviceId); return true; });
   // Looks up a device's control commands in the online protocol library.
   const library = createLibrary({
     baseUrl: libraryBaseUrl(),
@@ -218,7 +280,10 @@ function registerIpcHandlers({
   });
 
   // --- Settings / app info -------------------------------------------------------
-  ipcMain.handle('settings:get', () => store.getSettings());
+  ipcMain.handle('settings:get', () => {
+    const { fingKey, ...rest } = store.getSettings();
+    return { ...rest, fingKeySet: !!fingKey };
+  });
   ipcMain.handle('settings:set', (_e, patch) => {
     const clean = {};
     EDITABLE_SETTINGS.forEach((key) => { if (key in patch) clean[key] = patch[key]; });
