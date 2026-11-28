@@ -28,6 +28,7 @@ const { net, shell, safeStorage } = require('electron');
 const { fingDevices } = require('./probe/fing');
 const os = require('os');
 const { Capture, changeAddress } = require('./finder/capture');
+const { RtspManager } = require('./rtsp');
 const { decodeCapture, summarizeDevices } = require('./finder/decode');
 const { listenMdns } = require('./finder/listen');
 const {
@@ -368,6 +369,32 @@ function registerIpcHandlers({
     return r;
   });
 
+  // --- RTSP (IP camera) preview on the Device Test page ---------------------------------
+  const rtsp = new RtspManager({ userData: app.getPath('userData'), send, fetchImpl: (u) => net.fetch(u) });
+  app.once('before-quit', () => rtsp.stop());
+  const encrypt = (text) => (safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(text).toString('base64')}` : `plain:${text}`);
+  const decrypt = (stored) => {
+    try {
+      if (!stored) return '';
+      if (stored.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'));
+      return stored.replace(/^plain:/, '');
+    } catch (e) { return ''; }
+  };
+  ipcMain.handle('rtsp:hasPassword', () => !!store.getSettings().rtspPassword);
+  ipcMain.handle('rtsp:start', async (_e, params = {}) => {
+    try {
+      let { password } = params;
+      if (params.remember && password) store.setSettings({ rtspPassword: encrypt(password) });
+      if (params.remember === false) store.setSettings({ rtspPassword: '' });
+      if (!password && params.useSaved) password = decrypt(store.getSettings().rtspPassword);
+      return await rtsp.start({ ...params, password });
+    } catch (err) {
+      send('rtsp:status', { state: 'error', message: err.message });
+      return { ok: false, error: err.message };
+    }
+  });
+  ipcMain.handle('rtsp:stop', () => { rtsp.stop(); send('rtsp:status', { state: 'stopped' }); return true; });
+
   // --- Command mapping matrix -------------------------------------------------------
   ipcMain.handle('mappings:get', (_e, deviceId) => store.getMapping(deviceId));
   ipcMain.handle('mappings:set', (_e, { deviceId, mapping }) => store.setMapping(deviceId, mapping));
@@ -386,7 +413,7 @@ function registerIpcHandlers({
 
   // --- Settings / app info -------------------------------------------------------
   ipcMain.handle('settings:get', () => {
-    const { fingKey, ...rest } = store.getSettings();
+    const { fingKey, rtspPassword, ...rest } = store.getSettings();
     return { ...rest, fingKeySet: !!fingKey };
   });
   ipcMain.handle('settings:set', (_e, patch) => {

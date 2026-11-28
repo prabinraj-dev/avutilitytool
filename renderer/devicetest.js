@@ -127,6 +127,7 @@
 
     state.devices = next;
     fillSelect($('dtCamera'), next.videoinput, 'camera', keep.camera);
+    addRtspOption(keep.camera);
     fillSelect($('dtMic'), next.audioinput, 'microphone', keep.mic);
     fillSelect($('dtSpeaker'), next.audiooutput, 'speaker', keep.speaker);
 
@@ -174,8 +175,153 @@
     }
   }
 
+  // ---------- RTSP (IP camera) ----------
+  const RTSP = 'rtsp';
+  const RTSP_KEY = 'avcs.rtsp';
+  const BRANDS = {
+    hikvision: { path: (id) => `/Streaming/Channels/${id || '101'}`, id: '101', label: 'Stream ID (101 = main, 102 = sub)' },
+    dahua: { path: (id) => { const [ch, sub] = String(id || '1').split(/[.,/-]/); return `/cam/realmonitor?channel=${ch || 1}&subtype=${sub || 0}`; }, id: '1', label: 'Channel (1 = main; 1.1 = sub-stream)' },
+    axis: { path: () => '/axis-media/media.amp', id: '', label: 'Stream ID (not needed)' },
+    uniview: { path: (id) => `/unicast/c1/s${id || '0'}/live`, id: '0', label: 'Stream ID (0 = main, 1 = sub)' },
+    generic: { path: (id) => id || '', id: '', label: 'Stream path (for example /live/ch1)' },
+  };
+
+  function addRtspOption(wanted) {
+    const sel = $('dtCamera');
+    if (sel.querySelector(`option[value="${RTSP}"]`)) return;
+    if (sel.disabled) { sel.disabled = false; sel.options[0].disabled = true; sel.options[0].textContent = 'No USB camera detected'; }
+    const o = document.createElement('option');
+    o.value = RTSP;
+    o.textContent = 'RTSP stream (IP camera)\u2026';
+    sel.appendChild(o);
+    if (wanted === RTSP) sel.value = RTSP;
+  }
+
+  const isRtsp = () => $('dtCamera').value === RTSP;
+
+  function loadRtsp() { try { return JSON.parse(localStorage.getItem(RTSP_KEY)) || {}; } catch (e) { return {}; } }
+  function saveRtsp() {
+    try {
+      localStorage.setItem(RTSP_KEY, JSON.stringify({
+        brand: $('rtspBrand').value, ip: $('rtspIp').value, port: $('rtspPort').value, id: $('rtspId').value,
+        url: $('rtspUrl').value, user: $('rtspUser').value, udp: $('rtspUdp').checked,
+      }));
+    } catch (e) { /* not saved */ }
+  }
+
+  function rtspParams() {
+    const brand = $('rtspBrand').value;
+    if (brand === 'url') return { url: $('rtspUrl').value.trim(), username: $('rtspUser').value.trim() };
+    return { ip: $('rtspIp').value.trim(), port: $('rtspPort').value || 554, path: BRANDS[brand].path($('rtspId').value.trim()), username: $('rtspUser').value.trim() };
+  }
+
+  function updateRtspForm() {
+    const brand = $('rtspBrand').value;
+    const full = brand === 'url';
+    document.querySelectorAll('.rtsp-ipf').forEach((el) => el.classList.toggle('hidden', full));
+    $('rtspUrlLabel').classList.toggle('hidden', !full);
+    if (!full) {
+      $('rtspIdLabel').firstChild.textContent = BRANDS[brand].label;
+      $('rtspId').placeholder = BRANDS[brand].id || '';
+      $('rtspIdLabel').classList.toggle('hidden', brand === 'axis');
+      const p = rtspParams();
+      $('rtspPreview').textContent = p.ip ? `rtsp://${p.ip}:${p.port}${p.path && !p.path.startsWith('/') ? '/' : ''}${p.path}` : '';
+    } else $('rtspPreview').textContent = '';
+  }
+
+  let rtspPlaying = false;
+  let pendingFrame = null;
+  let drawing = false;
+  async function drawFrame(bytes) {
+    pendingFrame = bytes;
+    if (drawing) return;
+    drawing = true;
+    while (pendingFrame) {
+      const data = pendingFrame;
+      pendingFrame = null;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const bmp = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }));
+        const c = $('dtRtspCanvas');
+        if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
+        c.getContext('2d').drawImage(bmp, 0, 0);
+        if ($('dtCamInfo').dataset.size !== `${bmp.width}x${bmp.height}`) {
+          $('dtCamInfo').dataset.size = `${bmp.width}x${bmp.height}`;
+          $('dtCamInfo').textContent = `${bmp.width}\u00D7${bmp.height} \u00B7 RTSP`;
+        }
+        bmp.close();
+      } catch (e) { /* skip a bad frame */ }
+    }
+    drawing = false;
+  }
+
+  function showRtspView(on) {
+    $('rtspForm').classList.toggle('hidden', !on);
+    $('dtVideo').classList.toggle('hidden', on);
+    $('dtRtspCanvas').classList.toggle('hidden', !on || !rtspPlaying);
+  }
+
+  function stopRtsp() {
+    if (rtspPlaying || state.rtspStarting) window.api.rtsp.stop();
+    rtspPlaying = false;
+    state.rtspStarting = false;
+    $('dtRtspCanvas').classList.add('hidden');
+    $('dtCamInfo').dataset.size = '';
+  }
+
+  async function startRtsp() {
+    stopCamera();
+    showRtspView(true);
+    const params = rtspParams();
+    if (!params.url && !params.ip) { setStatus('dtCamStatus', 'warn', 'Enter the camera details'); $('dtVideoEmpty').textContent = 'Enter the camera IP and stream ID, then press Show stream'; return; }
+    saveRtsp();
+    const pass = $('rtspPass').value;
+    state.rtspStarting = true;
+    $('rtspStart').disabled = true;
+    $('dtVideoEmpty').classList.remove('hidden');
+    $('dtVideoEmpty').textContent = 'Connecting to the camera\u2026';
+    setStatus('dtCamStatus', 'idle', 'Connecting\u2026');
+    const r = await window.api.rtsp.start({
+      ...params, password: pass, useSaved: !pass, remember: $('rtspRemember').checked, transport: $('rtspUdp').checked ? 'udp' : 'tcp',
+    });
+    $('rtspStart').disabled = false;
+    if (r.ok) { $('dtCamToggle').textContent = 'Stop stream'; }
+  }
+
+  function onRtspStatus(st) {
+    if (!isRtsp()) return;
+    if (st.state === 'downloading') {
+      $('dtVideoEmpty').classList.remove('hidden');
+      $('dtVideoEmpty').textContent = `First time only: downloading the video helper\u2026 ${st.percent}%`;
+      setStatus('dtCamStatus', 'idle', `Downloading ${st.percent}%`);
+    } else if (st.state === 'connecting') {
+      setStatus('dtCamStatus', 'idle', 'Connecting\u2026');
+    } else if (st.state === 'playing') {
+      rtspPlaying = true; state.rtspStarting = false;
+      $('dtVideoEmpty').classList.add('hidden');
+      $('dtRtspCanvas').classList.remove('hidden');
+      setStatus('dtCamStatus', 'ok', 'Streaming');
+      $('dtCamToggle').textContent = 'Stop stream';
+    } else if (st.state === 'error') {
+      rtspPlaying = false; state.rtspStarting = false;
+      $('dtRtspCanvas').classList.add('hidden');
+      $('dtVideoEmpty').classList.remove('hidden');
+      $('dtVideoEmpty').textContent = st.message || 'Could not show the stream';
+      setStatus('dtCamStatus', 'error', 'Stream failed');
+      $('dtCamToggle').textContent = 'Show stream';
+    } else if (st.state === 'stopped') {
+      rtspPlaying = false; state.rtspStarting = false;
+      $('dtRtspCanvas').classList.add('hidden');
+      $('dtVideoEmpty').classList.remove('hidden');
+      $('dtVideoEmpty').textContent = st.message || 'Stream stopped';
+      setStatus('dtCamStatus', 'idle', 'Stopped');
+      $('dtCamToggle').textContent = 'Show stream';
+    }
+  }
+
   // ---------- camera ----------
   function stopCamera() {
+    stopRtsp();
     stopStream(state.camStream);
     state.camStream = null;
     state.camId = null;
@@ -187,6 +333,15 @@
 
   async function startCamera() {
     stopCamera();
+    showRtspView(isRtsp());
+    if (isRtsp()) {
+      state.camId = RTSP;
+      $('dtCamToggle').textContent = 'Show stream';
+      $('dtVideoEmpty').classList.remove('hidden');
+      $('dtVideoEmpty').textContent = 'Enter the camera details and press Show stream';
+      setStatus('dtCamStatus', 'idle', 'Not started');
+      return;
+    }
     const id = $('dtCamera').value;
     if (!id) {
       $('dtVideoEmpty').textContent = 'Plug in a USB camera';
@@ -458,8 +613,25 @@
     });
 
     $('dtCamToggle').addEventListener('click', () => {
+      if (isRtsp()) {
+        if (rtspPlaying || state.rtspStarting) { stopRtsp(); setStatus('dtCamStatus', 'idle', 'Stopped'); $('dtCamToggle').textContent = 'Show stream'; $('dtVideoEmpty').classList.remove('hidden'); $('dtVideoEmpty').textContent = 'Stream stopped'; } else startRtsp();
+        return;
+      }
       if (state.camStream) { stopCamera(); setStatus('dtCamStatus', 'idle', 'Stopped'); } else startCamera();
     });
+
+    // RTSP (IP camera) form
+    const saved = loadRtsp();
+    if (saved.brand && $('rtspBrand').querySelector(`option[value="${saved.brand}"]`)) $('rtspBrand').value = saved.brand;
+    [['rtspIp', 'ip'], ['rtspPort', 'port'], ['rtspId', 'id'], ['rtspUrl', 'url'], ['rtspUser', 'user']].forEach(([id, key]) => { if (saved[key]) $(id).value = saved[key]; });
+    $('rtspUdp').checked = !!saved.udp;
+    window.api.rtsp.hasPassword().then((has) => { if (has) { $('rtspPass').placeholder = 'Saved (leave empty to use it)'; $('rtspRemember').checked = true; } });
+    updateRtspForm();
+    ['rtspBrand', 'rtspIp', 'rtspPort', 'rtspId'].forEach((id) => $(id).addEventListener('input', updateRtspForm));
+    $('rtspBrand').addEventListener('change', () => { $('rtspId').value = ''; updateRtspForm(); });
+    $('rtspForm').addEventListener('submit', (e) => { e.preventDefault(); startRtsp(); });
+    window.api.rtsp.onStatus(onRtspStatus);
+    window.api.rtsp.onFrame((bytes) => { if (isRtsp() && rtspPlaying) drawFrame(bytes); else if (isRtsp()) drawFrame(bytes); });
     $('dtRecord').addEventListener('click', recordAndPlayBack);
     $('dtPlayTone').addEventListener('click', () => playChime(0));
     $('dtPlayLeft').addEventListener('click', () => playChime(-1));

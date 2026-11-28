@@ -365,8 +365,39 @@
               <span class="badge badge-idle" id="dtCamStatus"><i></i><span>Not started</span></span>
             </div>
             <label>Camera<select id="dtCamera"></select></label>
+            <form id="rtspForm" class="rtsp-form hidden" autocomplete="off">
+              <div class="rtsp-row">
+                <label class="rtsp-brand">Camera type
+                  <select id="rtspBrand">
+                    <option value="hikvision">Hikvision</option>
+                    <option value="dahua">Dahua</option>
+                    <option value="axis">Axis</option>
+                    <option value="uniview">Uniview</option>
+                    <option value="generic">Other (enter path)</option>
+                    <option value="url">Full RTSP address</option>
+                  </select>
+                </label>
+                <label class="grow rtsp-ipf">Camera IP<input type="text" id="rtspIp" placeholder="192.168.1.64" spellcheck="false" /></label>
+                <label class="narrow rtsp-ipf">Port<input type="number" id="rtspPort" min="1" max="65535" placeholder="554" /></label>
+              </div>
+              <div class="rtsp-row">
+                <label class="grow rtsp-ipf" id="rtspIdLabel">Stream ID<input type="text" id="rtspId" placeholder="101" spellcheck="false" /></label>
+                <label class="grow hidden" id="rtspUrlLabel">RTSP address<input type="text" id="rtspUrl" placeholder="rtsp://192.168.1.64:554/Streaming/Channels/101" spellcheck="false" /></label>
+              </div>
+              <div class="rtsp-row">
+                <label class="grow">User name<input type="text" id="rtspUser" placeholder="admin" spellcheck="false" /></label>
+                <label class="grow">Password<input type="password" id="rtspPass" placeholder="" /></label>
+              </div>
+              <div class="rtsp-row rtsp-actions">
+                <label class="checkbox"><input type="checkbox" id="rtspRemember" /> Remember password</label>
+                <label class="checkbox"><input type="checkbox" id="rtspUdp" /> Use UDP</label>
+                <span class="dt-hint mono" id="rtspPreview"></span>
+                <button type="submit" class="btn btn-primary btn-sm" id="rtspStart">Show stream</button>
+              </div>
+            </form>
             <div class="dt-video-wrap">
               <video id="dtVideo" autoplay playsinline muted></video>
+              <canvas id="dtRtspCanvas" class="hidden"></canvas>
               <div class="dt-video-empty" id="dtVideoEmpty">No camera preview</div>
             </div>
             <div class="dt-row">

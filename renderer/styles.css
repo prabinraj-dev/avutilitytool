@@ -360,6 +360,15 @@ textarea { resize: vertical; font-family: var(--mono); }
 .finder-head label { flex-direction: row; align-items: center; gap: 8px; font-size: 12.5px; }
 @media (max-width: 900px) { .finder-item { grid-template-columns: 1fr; } .finder-actions { justify-content: flex-start; } }
 
+.rtsp-form { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.rtsp-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.rtsp-row .grow { flex: 1; min-width: 140px; }
+.rtsp-row .narrow { width: 90px; }
+.rtsp-brand { width: 170px; }
+.rtsp-actions { align-items: center; }
+.rtsp-actions .dt-hint { flex: 1; min-width: 160px; word-break: break-all; }
+#dtRtspCanvas { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+
 /* ---------- discovery ---------- */
 .scan-progress { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 12.5px; color: var(--text-dim); }
 .progress-track { flex: 1; height: 6px; background: var(--panel-alt); border-radius: 999px; overflow: hidden; }

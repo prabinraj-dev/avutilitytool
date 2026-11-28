@@ -62,6 +62,13 @@ contextBridge.exposeInMainWorld('api', {
   control: {
     trigger: (deviceId, command) => ipcRenderer.invoke('control:trigger', { deviceId, command }),
   },
+  rtsp: {
+    start: (params) => ipcRenderer.invoke('rtsp:start', params),
+    stop: () => ipcRenderer.invoke('rtsp:stop'),
+    hasPassword: () => ipcRenderer.invoke('rtsp:hasPassword'),
+    onStatus: subscribe('rtsp:status'),
+    onFrame: subscribe('rtsp:frame'),
+  },
   finder: {
     adapters: () => ipcRenderer.invoke('finder:adapters'),
     vendors: () => ipcRenderer.invoke('finder:vendors'),

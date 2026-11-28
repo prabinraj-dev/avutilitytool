@@ -118,6 +118,10 @@ When a device is added (by hand, from a scan, or from Get details), the app read
 
 For a device this PC can't scan, for example one still on its factory IP address in another subnet. Connect it to the PC (directly or through a switch), enter its MAC address (the full address or just the first part, such as the brand prefix `00:10:7F`) and press **Listen**, then replug or power-cycle the device. The app captures traffic with Windows' built-in Packet Monitor (`pktmon`, one administrator prompt) and reads the device's MAC and IP from the ARP, DHCP, IP and LLDP frames it sends. **Find a brand's MAC prefix** looks up a maker's prefixes in the IEEE vendor list (`protocols/oui.json`, downloaded once and kept on the PC). **Connect to it** adds a temporary second IP in the device's subnet to the chosen adapter (one administrator prompt); remove it from the same panel. Without administrator permission only devices that announce a name over mDNS are found, without their MAC. Needs Windows 10 version 2004 or later.
 
+## RTSP camera preview (Device Test)
+
+In Device Test, choose **RTSP stream (IP camera)** in the Camera list, pick the camera type (Hikvision, Dahua, Axis, Uniview, other path, or a full RTSP address), enter its IP, stream ID, user name and password, and press **Show stream**. The video helper (ffmpeg, about 29 MB, from the ffmpeg-static project) is downloaded on first use, checked against a fixed SHA-256 and kept on the PC. The password can be remembered (stored encrypted). Run the live test with `MEDIAMTX=/path/to/mediamtx npm test`.
+
 ## Publishing updates
 
 Pushing code does **not** publish. A release is created only on purpose: open the **Actions** tab, choose **Publish**, and press **Run workflow** (or push a tag such as `v1.0.0`). GitHub builds the Windows installer, numbers it automatically (`0.4.<run number>`; edit `version` in `package.json` to change the major/minor), writes release notes from the commit messages since the last release, and publishes it to GitHub Releases.
