@@ -22,6 +22,7 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 // Tiny shared store so the tabs stay in sync without a framework.
 const AppState = {
   devices: [],
+  rooms: [],
   listeners: [],
   setDevices(devices) {
     this.devices = devices;
@@ -50,8 +51,16 @@ AppState.onDevicesChange(updateStatusSummary);
 
 async function refreshDevices() {
   const devices = await window.api.devices.list();
+  AppState.rooms = await window.api.rooms.list();
   AppState.setDevices(devices);
   return devices;
+}
+
+// Room names (from devices plus empty rooms), shared by the Devices and Control pages.
+async function refreshRooms() {
+  AppState.rooms = await window.api.rooms.list();
+  AppState.setDevices(AppState.devices);
+  return AppState.rooms;
 }
 
 window.api.devices.onStatusUpdate(({ id, status, lastSeen }) => {

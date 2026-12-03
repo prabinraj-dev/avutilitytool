@@ -399,6 +399,16 @@ function registerIpcHandlers({
   ipcMain.handle('mappings:get', (_e, deviceId) => store.getMapping(deviceId));
   ipcMain.handle('mappings:set', (_e, { deviceId, mapping }) => store.setMapping(deviceId, mapping));
 
+  // --- Rooms -----------------------------------------------------------------------
+  ipcMain.handle('rooms:list', () => store.listRooms());
+  ipcMain.handle('rooms:add', (_e, name) => store.addRoom(name));
+  ipcMain.handle('rooms:get', (_e, name) => store.getRoomControl(String(name || '')));
+  ipcMain.handle('rooms:set', (_e, { name, mapping }) => {
+    const n = String(name || '').trim();
+    if (!n) return null;
+    return store.setRoomControl(n, mapping);
+  });
+
   // --- Control page (reuses the same transmit pipeline as the console) -------------
   ipcMain.handle('control:trigger', async (_e, { deviceId, command }) => {
     const device = store.listDevices().find((d) => d.id === deviceId);

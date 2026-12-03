@@ -369,6 +369,35 @@ textarea { resize: vertical; font-family: var(--mono); }
 .rtsp-actions .dt-hint { flex: 1; min-width: 160px; word-break: break-all; }
 #dtRtspCanvas { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 
+.known-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.new-room-form { display: flex; gap: 8px; align-items: center; }
+.new-room-form input { width: 190px; }
+.room-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.room-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--panel-alt); color: var(--text); font-size: 12.5px; cursor: pointer; }
+.room-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.room-count { font-family: var(--mono); font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: rgba(127, 127, 127, 0.18); }
+.room-count.all-up { background: var(--status-online); color: var(--on-online); }
+.room-count.some-up { background: var(--status-unresponsive); color: #fff; }
+.room-chip[aria-pressed="true"] .room-count { background: rgba(255, 255, 255, 0.25); color: inherit; }
+.room-group-row td { padding-top: 16px; font-weight: 600; font-size: 13px; color: var(--text); border-bottom: 1px solid var(--border); }
+.room-input { width: 100%; min-width: 120px; padding: 5px 8px; font-size: 12.5px; }
+
+.room-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: -4px 0 16px; padding: 10px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); font-size: 13px; }
+.room-dev { display: inline-flex; align-items: center; gap: 6px; }
+#tab-control.is-room #volSlider { opacity: 0.9; }
+.room-modal { width: min(820px, 95vw); }
+.steps { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.step { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; background: var(--panel-alt); }
+.step-head { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 8px; }
+.step-head .grow { flex: 1; min-width: 180px; }
+.step-num { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 12.5px; margin-bottom: 6px; }
+.step-moves { display: flex; gap: 2px; }
+.step-delay { max-width: 220px; margin-top: 8px; }
+.room-modal-actions { display: inline-flex; gap: 8px; }
+
 /* ---------- discovery ---------- */
 .scan-progress { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 12.5px; color: var(--text-dim); }
 .progress-track { flex: 1; height: 6px; background: var(--panel-alt); border-radius: 999px; overflow: hidden; }

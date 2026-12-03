@@ -5,6 +5,11 @@ const crypto = require('crypto');
 const DEFAULT_DATA = {
   devices: [],
   mappings: {},
+  // Room control layouts, keyed by room name. Each button holds a list of steps
+  // (device + command + delay), so one press can drive several devices.
+  rooms: {},
+  // Rooms created before any device was put in them.
+  roomNames: [],
   settings: {
     heartbeatInterval: 10000,
     heartbeatMethod: 'tcp',
@@ -27,7 +32,9 @@ class Store {
     try {
       const raw = fs.readFileSync(this.filePath, 'utf8');
       const parsed = JSON.parse(raw);
-      return { ...DEFAULT_DATA, ...parsed, settings: { ...DEFAULT_DATA.settings, ...parsed.settings } };
+      return {
+        ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...parsed, settings: { ...DEFAULT_DATA.settings, ...parsed.settings },
+      };
     } catch (e) {
       return JSON.parse(JSON.stringify(DEFAULT_DATA));
     }
@@ -69,6 +76,10 @@ class Store {
   removeDevice(id) {
     this.data.devices = this.data.devices.filter((d) => d.id !== id);
     delete this.data.mappings[id];
+    Object.values(this.data.rooms || {}).forEach((room) => {
+      const clean = (b) => { if (b && Array.isArray(b.steps)) b.steps = b.steps.filter((st) => st.deviceId !== id); };
+      Object.values(room).forEach((v) => (Array.isArray(v) ? v.forEach(clean) : clean(v)));
+    });
     this.save();
   }
 
@@ -78,6 +89,33 @@ class Store {
 
   setMapping(deviceId, mapping) {
     this.data.mappings[deviceId] = mapping;
+    this.save();
+    return mapping;
+  }
+
+  // Room names: those typed on devices plus ones created empty.
+  listRooms() {
+    const names = new Set(this.data.roomNames || []);
+    this.data.devices.forEach((d) => { if (d.room && d.room.trim()) names.add(d.room.trim()); });
+    Object.keys(this.data.rooms || {}).forEach((n) => names.add(n));
+    return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  addRoom(name) {
+    const n = String(name || '').trim().slice(0, 60);
+    if (!n) return this.listRooms();
+    this.data.roomNames = [...new Set([...(this.data.roomNames || []), n])];
+    this.save();
+    return this.listRooms();
+  }
+
+  getRoomControl(name) {
+    return (this.data.rooms || {})[name] || null;
+  }
+
+  setRoomControl(name, mapping) {
+    if (!this.data.rooms) this.data.rooms = {};
+    this.data.rooms[name] = mapping;
     this.save();
     return mapping;
   }

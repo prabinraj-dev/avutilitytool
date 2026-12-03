@@ -28,28 +28,87 @@
       + (i.needsLogin ? '<button type="button" class="link-btn login-device" data-id="' + esc(d.id) + '">Login needed for more \u2192</button>' : '');
   }
 
+  // ---------- rooms: filter chips, grouping, change a device's room ----------
+  const ROOM_KEY = 'avcs.roomFilter';
+  const NO_ROOM = '__none__';
+  let roomFilter = (() => { try { return localStorage.getItem(ROOM_KEY) || ''; } catch (e) { return ''; } })();
+
+  function renderRoomChips(devices) {
+    const rooms = AppState.rooms || [];
+    if (roomFilter && roomFilter !== NO_ROOM && !rooms.includes(roomFilter)) roomFilter = '';
+    if (roomFilter === NO_ROOM && !devices.some((d) => !d.room)) roomFilter = ''; // nothing left without a room
+    const count = (list) => {
+      const online = list.filter((d) => d.status === 'online').length;
+      return `<span class="room-count ${list.length && online === list.length ? 'all-up' : online ? 'some-up' : ''}">${online}/${list.length}</span>`;
+    };
+    const chip = (value, label, list) => `<button type="button" class="room-chip" data-room="${esc(value)}" aria-pressed="${String(roomFilter === value)}">${esc(label)} ${count(list)}</button>`;
+    const unassigned = devices.filter((d) => !d.room);
+    $('roomChips').innerHTML = chip('', 'All rooms', devices)
+      + rooms.map((r) => chip(r, r, devices.filter((d) => d.room === r))).join('')
+      + (unassigned.length ? chip(NO_ROOM, 'No room', unassigned) : '');
+    $('roomChips').querySelectorAll('.room-chip').forEach((b) => b.addEventListener('click', () => {
+      roomFilter = b.dataset.room;
+      try { localStorage.setItem(ROOM_KEY, roomFilter); } catch (e) { /* not kept */ }
+      renderDeviceTable(AppState.devices);
+    }));
+    $('roomOptions').innerHTML = rooms.map((r) => `<option value="${esc(r)}"></option>`).join('');
+  }
+
+  function rowHtml(d) {
+    return `
+      <tr data-id="${esc(d.id)}">
+        <td><span class="status-dot ${statusDotClass(d.status)}"></span>${esc(d.status || 'unknown')}</td>
+        <td>${esc(d.name)}</td>
+        <td class="mono">${esc(d.ip)}:${esc(d.port)}<div class="info-sub">${esc(String(d.protocol).toUpperCase())}</div></td>
+        <td class="info-cell">${infoHtml(d)}</td>
+        <td><input type="text" class="room-input" data-id="${esc(d.id)}" list="roomOptions" value="${esc(d.room || '')}" placeholder="No room" aria-label="Room for ${esc(d.name)}" /></td>
+        <td>${d.lastSeen ? esc(new Date(d.lastSeen).toLocaleTimeString()) : '\u2014'}</td>
+        <td class="row-actions"><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></td>
+      </tr>`;
+  }
+
   // ---------- known devices table ----------
   function renderDeviceTable(devices) {
     const body = $('deviceTableBody');
     $('deviceCount').textContent = devices.length;
+    renderRoomChips(devices);
+    // don't redraw under someone typing a room name
+    if (body.contains(document.activeElement) && document.activeElement.classList.contains('room-input')) return;
 
     if (!devices.length) {
       body.innerHTML = '<tr><td colspan="7" class="scan-empty">No devices yet \u2014 add one above or run a scan.</td></tr>';
       return;
     }
 
-    body.innerHTML = devices.map((d) => `
-      <tr data-id="${esc(d.id)}">
-        <td><span class="status-dot ${statusDotClass(d.status)}"></span>${esc(d.status || 'unknown')}</td>
-        <td>${esc(d.name)}</td>
-        <td class="mono">${esc(d.ip)}:${esc(d.port)}<div class="info-sub">${esc(String(d.protocol).toUpperCase())}</div></td>
-        <td class="info-cell">${infoHtml(d)}</td>
-        <td>${esc(d.room) || '\u2014'}</td>
-        <td>${d.lastSeen ? esc(new Date(d.lastSeen).toLocaleTimeString()) : '\u2014'}</td>
-        <td class="row-actions"><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></td>
-      </tr>
-    `).join('');
+    const shown = roomFilter === NO_ROOM ? devices.filter((d) => !d.room) : roomFilter ? devices.filter((d) => d.room === roomFilter) : devices;
+    if (!shown.length) {
+      body.innerHTML = '<tr><td colspan="7" class="scan-empty">No devices in this room yet \u2014 type the room name in a device\u2019s Room box, or add a device with this room.</td></tr>';
+    } else if (roomFilter) {
+      body.innerHTML = shown.map(rowHtml).join('');
+    } else {
+      // All rooms: grouped, each group with its own online count
+      const groups = new Map();
+      shown.forEach((d) => { const k = d.room || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); });
+      const order = [...groups.keys()].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, undefined, { numeric: true }));
+      body.innerHTML = order.map((k) => {
+        const list = groups.get(k);
+        const online = list.filter((d) => d.status === 'online').length;
+        return `<tr class="room-group-row"><td colspan="7">${esc(k || 'No room')} <span class="info-sub">${online} of ${list.length} online</span></td></tr>${list.map(rowHtml).join('')}`;
+      }).join('');
+    }
 
+    body.querySelectorAll('.room-input').forEach((input) => {
+      const save = async () => {
+        const device = AppState.devices.find((d) => d.id === input.dataset.id);
+        const room = input.value.trim().slice(0, 60);
+        if (!device || (device.room || '') === room) return;
+        await window.api.devices.update(device.id, { room });
+        input.blur();
+        await refreshDevices();
+      };
+      input.addEventListener('change', save);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+    });
     body.querySelectorAll('.refresh-device').forEach((btn) => {
       btn.addEventListener('click', () => { btn.disabled = true; window.api.probe.refreshDevice(btn.dataset.id); });
     });
@@ -236,6 +295,16 @@
 
   function init() {
     AppState.onDevicesChange(renderDeviceTable);
+    $('newRoomForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = $('newRoomName').value.trim();
+      if (!name) return;
+      await window.api.rooms.add(name);
+      $('newRoomName').value = '';
+      roomFilter = name;
+      try { localStorage.setItem(ROOM_KEY, roomFilter); } catch (err) { /* not kept */ }
+      await refreshRooms();
+    });
     // Details read in the background after a device is added (or refreshed).
     let infoTimer = null;
     window.api.devices.onInfoUpdate(() => {

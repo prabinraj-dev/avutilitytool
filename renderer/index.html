@@ -71,7 +71,7 @@
                   <option value="udp">UDP/IP</option>
                 </select>
               </label>
-              <label>Room / zone<input type="text" name="room" placeholder="Boardroom A" /></label>
+              <label>Room<input type="text" name="room" list="roomOptions" placeholder="Meeting Room 1 (pick or type a new one)" autocomplete="off" /></label>
               <button type="submit" class="btn btn-primary">Add device</button>
             </form>
           </div>
@@ -144,10 +144,18 @@
         </div>
 
         <div class="panel">
-          <h2 class="panel-title">Known devices <span class="count-pill" id="deviceCount">0</span></h2>
+          <div class="known-head">
+            <h2 class="panel-title">Known devices <span class="count-pill" id="deviceCount">0</span></h2>
+            <form id="newRoomForm" class="new-room-form">
+              <input type="text" id="newRoomName" placeholder="New room name" autocomplete="off" maxlength="60" />
+              <button type="submit" class="btn btn-secondary btn-sm">Add room</button>
+            </form>
+          </div>
+          <div class="room-chips" id="roomChips" role="group" aria-label="Filter by room"></div>
+          <datalist id="roomOptions"></datalist>
           <table class="device-table">
             <thead>
-              <tr><th>Status</th><th>Name</th><th>IP : Port</th><th>Device info</th><th>Room / zone</th><th>Last seen</th><th></th></tr>
+              <tr><th>Status</th><th>Name</th><th>IP : Port</th><th>Device info</th><th>Room</th><th>Last seen</th><th></th></tr>
             </thead>
             <tbody id="deviceTableBody"></tbody>
           </table>
@@ -302,17 +310,19 @@
       <section id="tab-control" class="tab">
         <header class="tab-header">
           <h1>Control</h1>
-          <p class="tab-sub">Daily operation. Buttons with a dashed outline have no command yet &mdash; click one to set its name and command. Right-click any button to edit it. Everything is saved per device.</p>
+          <p class="tab-sub">Pick a room to run its buttons across all its devices (one press can switch on the display, select HDMI 1 and set the switcher input), or pick a single device. Buttons with a dashed outline have nothing saved yet &mdash; click one to set it up. Right-click any button to edit it.</p>
         </header>
 
         <div class="panel control-toolbar">
-          <label>Device<select id="controlDevice"></select></label>
+          <label>Room or device<select id="controlDevice"></select></label>
           <span class="badge badge-idle" id="controlStatus"><i></i><span>No device</span></span>
           <button id="editModeBtn" class="btn btn-secondary" type="button" aria-pressed="false">Edit buttons</button>
           <button id="openMappingBtn" class="btn btn-ghost">Edit all commands</button>
         </div>
 
-        <div id="controlEmpty" class="control-empty hidden">No device selected. Add one on the Devices tab, then pick it above. The controls below stay visible so you can see the layout.</div>
+        <div id="roomBar" class="room-bar hidden"></div>
+
+        <div id="controlEmpty" class="control-empty hidden">No room or device selected. Add devices on the Devices tab (with a room), then pick one above. The controls below stay visible so you can see the layout.</div>
 
         <div class="control-grid">
           <div class="panel control-card">

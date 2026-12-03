@@ -55,6 +55,12 @@ contextBridge.exposeInMainWorld('api', {
     onData: subscribe('link:data'),
     onStatus: subscribe('link:status'),
   },
+  rooms: {
+    list: () => ipcRenderer.invoke('rooms:list'),
+    add: (name) => ipcRenderer.invoke('rooms:add', name),
+    get: (name) => ipcRenderer.invoke('rooms:get', name),
+    set: (name, mapping) => ipcRenderer.invoke('rooms:set', { name, mapping }),
+  },
   mappings: {
     get: (deviceId) => ipcRenderer.invoke('mappings:get', deviceId),
     set: (deviceId, mapping) => ipcRenderer.invoke('mappings:set', { deviceId, mapping }),

@@ -122,6 +122,12 @@ For a device this PC can't scan, for example one still on its factory IP address
 
 In Device Test, choose **RTSP stream (IP camera)** in the Camera list, pick the camera type (Hikvision, Dahua, Axis, Uniview, other path, or a full RTSP address), enter its IP, stream ID, user name and password, and press **Show stream**. The video helper (ffmpeg, about 29 MB, from the ffmpeg-static project) is downloaded on first use, checked against a fixed SHA-256 and kept on the PC. The password can be remembered (stored encrypted). Run the live test with `MEDIAMTX=/path/to/mediamtx npm test`.
 
+## Rooms
+
+Give each device a room when adding it (pick an existing room or type a new one), or change it later in the Known devices list. **Add room** creates an empty room. The room chips above the list show how many devices in each room are online and filter the list; **All rooms** groups the list by room.
+
+On the Control page, pick a room instead of a single device. Each room button runs a list of steps in order, and each step sends a command to any device (usually one in the room), with an optional wait after it. Example **Power on**: display power on (wait 3 s), display input HDMI 1, switcher input 1. **Use a saved command** fills a step from that device's own Control buttons, and **Test now** runs the steps before saving. If a device does not answer, the other steps still run and the message says which one failed.
+
 ## Publishing updates
 
 Pushing code does **not** publish. A release is created only on purpose: open the **Actions** tab, choose **Publish**, and press **Run workflow** (or push a tag such as `v1.0.0`). GitHub builds the Windows installer, numbers it automatically (`0.4.<run number>`; edit `version` in `package.json` to change the major/minor), writes release notes from the commit messages since the last release, and publishes it to GitHub Releases.
