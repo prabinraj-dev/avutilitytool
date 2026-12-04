@@ -83,30 +83,6 @@ function snmpResponse(id, values, oids) {
   const quiet = await getDetails({ ip: '127.0.0.1', skipSystem: true, portOverride: { 23: tel.address().port }, udpPortOverride: { 161: 1, 1900: 1 } });
   assert.ok(!quiet.snmp && !quiet.upnp && Date.now() - t < 9000);
 
-  // ---------- optional Fing Local API ----------
-  const { readFing } = require('../src/probe/fing');
-  const fingSrv = http.createServer((req, res) => {
-    const u = new URL(req.url, 'http://x');
-    if (u.pathname !== '/1/devices') { res.writeHead(404); res.end(); return; }
-    if (u.searchParams.get('auth') !== 'k3y-12345') { res.writeHead(401); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ networkId: 'n1', devices: [
-      { mac: '00:11:22:33:44:55', ip: ['10.0.0.7'], state: 'UP', name: 'Lobby TV', type: 'TELEVISION', make: 'LG', model: '55UH5F', first_seen: '2026-01-01T10:00:00Z' },
-      { mac: 'aa:bb:cc:dd:ee:ff', ip: ['10.0.0.8'], state: 'DOWN', name: 'Camera', type: 'IP_CAMERA', make: 'Hikvision' },
-    ] }));
-  });
-  await new Promise((r) => fingSrv.listen(0, '127.0.0.1', r));
-  const cfg = { host: '127.0.0.1', port: fingSrv.address().port, key: 'k3y-12345' };
-  const f1 = await readFing(cfg, { ip: '10.0.0.7' });
-  assert.deepStrictEqual([f1.make, f1.model, f1.type, f1.state, f1.mac], ['LG', '55UH5F', 'TELEVISION', 'Online', '00:11:22:33:44:55']);
-  const f2 = await readFing(cfg, { ip: '10.9.9.9', mac: 'AA-BB-CC-DD-EE-FF' });
-  assert.strictEqual(f2.make, 'Hikvision', 'matched by MAC when the IP changed');
-  assert.strictEqual(await readFing(cfg, { ip: '10.9.9.9' }), null);
-  await assert.rejects(() => readFing({ ...cfg, key: 'wrong-key' }, { ip: '10.0.0.7' }), /API key/);
-  await assert.rejects(() => readFing({ ...cfg, port: 1 }, { ip: '10.0.0.7' }), /not reachable/);
-  assert.strictEqual(await readFing(null, { ip: '10.0.0.7' }), null, 'not set up = skipped');
-  fingSrv.close();
-
   agent.close(); ssdp.close(); web.close(); tel.close();
   console.log('deep details: all tests passed');
   process.exit(0);

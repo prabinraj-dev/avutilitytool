@@ -86,10 +86,6 @@ contextBridge.exposeInMainWorld('api', {
     tempAddresses: () => ipcRenderer.invoke('finder:tempAddresses'),
     onProgress: subscribe('finder:progress'),
   },
-  fing: {
-    set: (cfg) => ipcRenderer.invoke('fing:set', cfg),
-    test: () => ipcRenderer.invoke('fing:test'),
-  },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     set: (patch) => ipcRenderer.invoke('settings:set', patch),

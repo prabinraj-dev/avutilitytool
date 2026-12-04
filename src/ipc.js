@@ -25,7 +25,6 @@ const { LinkManager } = require('./link');
 const fs = require('fs');
 const path = require('path');
 const { net, shell, safeStorage } = require('electron');
-const { fingDevices } = require('./probe/fing');
 const os = require('os');
 const { Capture, changeAddress } = require('./finder/capture');
 const { RtspManager } = require('./rtsp');
@@ -141,46 +140,12 @@ function registerIpcHandlers({
   // --- Get details: identify a device by IP (login is used for this request only, never stored) ---
   const vendorLookup = async () => { const o = await loadOui().catch(() => null); return o ? (m) => vendorOf(o, m) : null; };
 
-  // --- Optional Fing Local API (the key is kept encrypted with the OS keychain when available) ---
-  const fingConfig = () => {
-    const st = store.getSettings();
-    if (!st.fingHost || !st.fingKey) return null;
-    let key = '';
-    try {
-      key = st.fingKey.startsWith('enc:') && safeStorage.isEncryptionAvailable()
-        ? safeStorage.decryptString(Buffer.from(st.fingKey.slice(4), 'base64'))
-        : st.fingKey.replace(/^plain:/, '');
-    } catch (e) { return null; }
-    return { host: st.fingHost, port: Number(st.fingPort) || 49090, key };
-  };
-  ipcMain.handle('fing:set', (_e, { host, port, key }) => {
-    const patch = { fingHost: String(host || '').trim().slice(0, 120), fingPort: Number(port) || 49090 };
-    if (typeof key === 'string' && key.trim()) {
-      const k = key.trim();
-      patch.fingKey = safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(k).toString('base64')}` : `plain:${k}`;
-    }
-    if (!patch.fingHost) patch.fingKey = '';
-    store.setSettings(patch);
-    return true;
-  });
-  ipcMain.handle('fing:test', async () => {
-    const cfg = fingConfig();
-    if (!cfg) return { success: false, error: 'Enter the Fing address and API key first.' };
-    try {
-      const devices = await fingDevices(cfg);
-      return { success: true, count: devices.length };
-    } catch (e) {
-      return { success: false, error: e.message };
-    }
-  });
-
   ipcMain.handle('probe:details', async (_e, { ip, port, username, password }) => {
     try {
       const result = await getDetails({
         ip: String(ip || '').trim(),
         port,
         creds: { username: username || '', password: password || '' },
-        fing: fingConfig(),
         vendorOf: await vendorLookup(),
         onProgress: (progress) => send('probe:progress', progress),
       });
@@ -199,7 +164,7 @@ function registerIpcHandlers({
     store.updateDevice(deviceId, { info: { ...(device.info || {}), reading: true } });
     send('devices:infoUpdate', { id: deviceId });
     try {
-      const result = await getDetails({ ip: device.ip, port: device.port, fing: fingConfig(), vendorOf: await vendorLookup() });
+      const result = await getDetails({ ip: device.ip, port: device.port, vendorOf: await vendorLookup() });
       const still = store.listDevices().find((d) => d.id === deviceId);
       if (still) store.updateDevice(deviceId, { info: { ...(result.summary || { reachable: false, checkedAt: Date.now() }), reading: false } });
     } catch (e) {
@@ -423,8 +388,8 @@ function registerIpcHandlers({
 
   // --- Settings / app info -------------------------------------------------------
   ipcMain.handle('settings:get', () => {
-    const { fingKey, rtspPassword, ...rest } = store.getSettings();
-    return { ...rest, fingKeySet: !!fingKey };
+    const { fingKey, fingHost, fingPort, rtspPassword, ...rest } = store.getSettings();
+    return rest;
   });
   ipcMain.handle('settings:set', (_e, patch) => {
     const clean = {};

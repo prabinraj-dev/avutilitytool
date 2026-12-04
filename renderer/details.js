@@ -98,17 +98,13 @@
     };
     const sn = result.snmp || {};
     const up = result.upnp || {};
-    const fg = result.fing || {};
     const extra = section('System information (SNMP)', [
       ['Description', sn.description], ['Name', sn.name], ['Manufacturer', sn.manufacturer], ['Model', sn.model], ['Serial number', sn.serial],
       ['Firmware', sn.firmware], ['Hardware', sn.hardware], ['MAC address', sn.mac], ['Location', sn.location], ['Contact', sn.contact], ['Up time', sn.uptime],
     ]) + section('Network description (UPnP)', [
       ['Name', up.friendlyName], ['Manufacturer', up.manufacturer], ['Model', up.model], ['Serial number', up.serial], ['Firmware', up.firmware],
       ['Device type', up.deviceType], ['Server', up.server],
-    ]) + section('Fing', [
-      ['Name', fg.name], ['Make', fg.make], ['Model', fg.model], ['Type', fg.type], ['MAC address', fg.mac], ['State', fg.state],
-      ['First seen', fg.firstSeen], ['Last changed', fg.lastChanged],
-    ]) + (result.fingError ? `<p class="dt-hint">Fing: ${esc(result.fingError)}</p>` : '')
+    ])
       + section('Greeting on connect', [[`Port ${result.banner ? result.banner.port : ''}`, result.banner && result.banner.text]]);
     const none = result.matches.length ? '' : `
       <div class="details-match">

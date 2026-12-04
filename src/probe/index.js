@@ -4,7 +4,6 @@ const { Session } = require('./session');
 const { readSnmp } = require('./snmp');
 const { readUpnp } = require('./upnp');
 const { readBanner } = require('./banner');
-const { readFing } = require('./fing');
 const { pingHost, readArpTable } = require('../net/ping');
 const {
   probePorts, reverseLookup, DEFAULT_PORTS, SERVICE_NAMES, isValidIp,
@@ -85,7 +84,7 @@ function rawHttp(ip, port, secure, path, headers) {
 // Gathers everything we can learn about one IP address.
 // creds: { username, password } typed by the user for this request only (never stored).
 async function getDetails({
-  ip, port, creds = {}, onProgress = () => {}, sessionFactory, skipSystem = false, portOverride, udpPortOverride = {}, fing = null, vendorOf = null,
+  ip, port, creds = {}, onProgress = () => {}, sessionFactory, skipSystem = false, portOverride, udpPortOverride = {}, vendorOf = null,
 }) {
   if (!isValidIp(ip)) throw new Error('Enter a valid IP address, for example 192.168.1.50');
   const result = {
@@ -148,9 +147,6 @@ async function getDetails({
   }
 
   [result.snmp, result.upnp] = await systemInfo;
-  if (fing) {
-    try { result.fing = await readFing(fing, { ip, mac: result.mac }); } catch (e) { result.fingError = e.message; }
-  }
 
   // Unknown device with a text control port: record what it says when we connect.
   if (!result.matches.length) {
@@ -176,17 +172,16 @@ function summarize(result, best) {
   const f = (best && best.fields) || {};
   const sn = result.snmp || {};
   const up = result.upnp || {};
-  const fg = result.fing || {};
   const pick = (...vals) => vals.find((v) => v && String(v).trim()) || '';
   const web = result.web.find((w) => w.title) || {};
   return {
-    manufacturer: pick(f.manufacturer, sn.manufacturer, fg.make, up.manufacturer, result.vendor),
-    model: pick(f.model, sn.model, fg.model, up.model),
+    manufacturer: pick(f.manufacturer, sn.manufacturer, up.manufacturer, result.vendor),
+    model: pick(f.model, sn.model, up.model),
     serial: pick(f.serial, sn.serial, up.serial),
     firmware: pick(f.firmware, sn.firmware, up.firmware),
-    name: pick(f.name, fg.name, up.friendlyName, sn.name, result.hostname),
-    type: pick(fg.type, up.deviceType),
-    mac: pick(result.mac, f.mac, sn.mac, fg.mac),
+    name: pick(f.name, up.friendlyName, sn.name, result.hostname),
+    type: pick(up.deviceType),
+    mac: pick(result.mac, f.mac, sn.mac),
     ip: result.ip,
     protocol: best ? best.name : '',
     profileId: best ? best.profileId : '',

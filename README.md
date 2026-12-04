@@ -110,9 +110,8 @@ On the Devices page, type an IP address and press **Get details** (or use the bu
 
 ## Automatic device details
 
-When a device is added (by hand, from a scan, or from Get details), the app reads its details in the background and shows them in the Known devices list: manufacturer, model, firmware, serial number, MAC address and the control protocol it recognised. Sources, most specific first: the device's own control protocol, SNMP v2c (community `public`: system, hardware and MAC), Fing (optional, see below), UPnP device description, the device web page and its greeting on Telnet. Press **Refresh** on a device to read it again, or **Details** for everything that was found.
+When a device is added (by hand, from a scan, or from Get details), the app reads its details in the background and shows them in the Known devices list: manufacturer, model, firmware, serial number, MAC address and the control protocol it recognised. Sources, most specific first: the device's own control protocol, SNMP v2c (community `public`: system, hardware and MAC), UPnP device description, the device web page and its greeting on Telnet. Press **Refresh** on a device to read it again, or **Details** for everything that was found.
 
-**Fing (optional):** with Fing Desktop, Fing Agent or a Fingbox, turn on Local API in Fing and enter its address, port and API key under Settings > Fing. The key is stored encrypted with the Windows account.
 
 ## Find device on network
 

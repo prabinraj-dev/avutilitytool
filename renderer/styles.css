@@ -337,9 +337,6 @@ textarea { resize: vertical; font-family: var(--mono); }
 .details-section { margin-top: 14px; }
 .details-section h4 { margin: 0 0 8px; font-size: 12.5px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 
-.fing-form { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0 12px; }
-.fing-form .grow { flex: 1; min-width: 180px; }
-.fing-form .narrow { width: 110px; }
 
 .finder-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 6px 0 8px; }
 .finder-form .grow { flex: 1; min-width: 200px; }

@@ -100,44 +100,12 @@
     }
   }
 
-  // ---------- optional Fing Local API ----------
-  function fingBadge(level, text) {
-    const el = $('fingStatus');
-    el.className = `badge badge-${level}`;
-    el.querySelector('span').textContent = text;
-  }
-  async function initFing(settings) {
-    $('fingHost').value = settings.fingHost || '';
-    $('fingPort').value = settings.fingPort || '';
-    $('fingKey').placeholder = settings.fingKeySet ? 'Saved (leave empty to keep)' : 'From Fing > Local API';
-    if (settings.fingHost && settings.fingKeySet) fingBadge('idle', 'Set up');
-    $('fingSave').addEventListener('click', async () => {
-      const host = $('fingHost').value.trim() || '127.0.0.1';
-      $('fingHost').value = host;
-      await window.api.fing.set({ host, port: $('fingPort').value || 49090, key: $('fingKey').value });
-      $('fingKey').value = '';
-      $('fingKey').placeholder = 'Saved (leave empty to keep)';
-      $('fingMessage').textContent = 'Testing\u2026';
-      const r = await window.api.fing.test();
-      if (r.success) { fingBadge('ok', 'Connected'); $('fingMessage').textContent = `Connected \u2014 Fing knows ${r.count} device${r.count === 1 ? '' : 's'} on this network.`; }
-      else { fingBadge('error', 'Not connected'); $('fingMessage').textContent = r.error; }
-    });
-    $('fingClear').addEventListener('click', async () => {
-      await window.api.fing.set({ host: '', port: 49090, key: '' });
-      $('fingHost').value = ''; $('fingPort').value = ''; $('fingKey').value = '';
-      $('fingKey').placeholder = 'From Fing > Local API';
-      fingBadge('idle', 'Not set up');
-      $('fingMessage').textContent = 'Fing removed.';
-    });
-  }
-
   async function init() {
     const info = await window.api.app.info();
     $('appVersion').textContent = `v${info.version}`;
     $('updVersion').textContent = info.version;
 
     const settings = await window.api.settings.get();
-    initFing(settings);
     $('updAuto').checked = settings.autoCheckUpdates !== false;
     $('updAuto').addEventListener('change', () => window.api.settings.set({ autoCheckUpdates: $('updAuto').checked }));
 
