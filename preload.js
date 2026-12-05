@@ -37,6 +37,9 @@ contextBridge.exposeInMainWorld('api', {
   console: {
     send: (params) => ipcRenderer.invoke('console:send', params),
   },
+  web: {
+    open: (ip, ports) => ipcRenderer.invoke('web:open', { ip, ports }),
+  },
   probe: {
     details: (params) => ipcRenderer.invoke('probe:details', params),
     applyCommands: (params) => ipcRenderer.invoke('probe:applyCommands', params),

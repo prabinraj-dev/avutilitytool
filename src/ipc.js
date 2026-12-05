@@ -1,5 +1,5 @@
 const { ipcMain, app } = require('electron');
-const { sendTcp } = require('./net/tcp');
+const { sendTcp, probeTcp } = require('./net/tcp');
 const { sendUdp } = require('./net/udp');
 const { scanRange, localNetworks } = require('./net/discovery');
 const { buildFrame, toHexView, toAsciiView } = require('./net/encode');
@@ -260,6 +260,24 @@ function registerIpcHandlers({
     }
   });
   // Opens a web search for the device's control protocol in the user's browser.
+  // Opens a device's own web page in the default browser. Tries the usual web ports and
+  // uses the first that answers (HTTPS first); with none answering it still opens http://ip.
+  ipcMain.handle('web:open', async (_e, { ip, ports }) => {
+    const host = String(ip || '').trim();
+    if (!/^(\d{1,3})(\.\d{1,3}){3}$/.test(host) || host.split('.').some((o) => Number(o) > 255)) return { ok: false, error: 'Invalid IP address' };
+    const known = (Array.isArray(ports) ? ports : []).map(Number).filter((p) => p > 0 && p < 65536);
+    const candidates = [...new Set([...known.filter((p) => [443, 8443, 80, 8080, 8000, 81].includes(p)), 443, 80, 8080, 8443])];
+    let port = null;
+    for (const p of candidates) {
+      // eslint-disable-next-line no-await-in-loop
+      if (await probeTcp({ ip: host, port: p, timeoutMs: 700 })) { port = p; break; }
+    }
+    const secure = port === 443 || port === 8443;
+    const url = port === null ? `http://${host}/` : `${secure ? 'https' : 'http'}://${host}${port === 80 || port === 443 ? '' : `:${port}`}/`;
+    await shell.openExternal(url);
+    return { ok: true, url, found: port !== null };
+  });
+
   ipcMain.handle('probe:searchWeb', (_e, { text }) => {
     const q = String(text || '').replace(/[^\w .+\-/]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!q) return false;

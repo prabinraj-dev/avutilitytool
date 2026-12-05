@@ -28,6 +28,23 @@
       + (i.needsLogin ? '<button type="button" class="link-btn login-device" data-id="' + esc(d.id) + '">Login needed for more \u2192</button>' : '');
   }
 
+  // ---------- open a device's web page in the browser ----------
+  const WEB_PORTS = [80, 443, 8080, 8443, 8000, 81];
+  function wireOpenWeb(root) {
+    root.querySelectorAll('.open-web').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Opening\u2026';
+        const ports = String(btn.dataset.ports || '').split(',').map(Number).filter(Boolean);
+        const r = await window.api.web.open(btn.dataset.ip, ports);
+        btn.textContent = r.ok ? (r.found ? 'Opened' : 'Opened (no answer)') : 'Failed';
+        btn.title = r.ok ? (r.found ? `Opened ${r.url}` : `No web port answered; opened ${r.url} anyway`) : r.error;
+        setTimeout(() => { btn.disabled = false; btn.textContent = label; }, 2500);
+      });
+    });
+  }
+
   // ---------- rooms: filter chips, grouping, change a device's room ----------
   const ROOM_KEY = 'avcs.roomFilter';
   const NO_ROOM = '__none__';
@@ -63,7 +80,7 @@
         <td class="info-cell">${infoHtml(d)}</td>
         <td><input type="text" class="room-input" data-id="${esc(d.id)}" list="roomOptions" value="${esc(d.room || '')}" placeholder="No room" aria-label="Room for ${esc(d.name)}" /></td>
         <td>${d.lastSeen ? esc(new Date(d.lastSeen).toLocaleTimeString()) : '\u2014'}</td>
-        <td class="row-actions"><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></td>
+        <td class="row-actions"><button class="btn btn-secondary btn-sm open-web" data-ip="${esc(d.ip)}" data-ports="${esc(d.port)}" title="Open this device's web page in your browser">Open web</button><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></td>
       </tr>`;
   }
 
@@ -109,6 +126,7 @@
       input.addEventListener('change', save);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
     });
+    wireOpenWeb(body);
     body.querySelectorAll('.refresh-device').forEach((btn) => {
       btn.addEventListener('click', () => { btn.disabled = true; window.api.probe.refreshDevice(btn.dataset.id); });
     });
@@ -197,14 +215,17 @@
           ? '<button type="button" class="btn btn-ghost btn-sm" disabled>Added</button>'
           : `<button type="button" class="btn btn-ghost btn-sm add-manual" data-i="${i}">Add\u2026</button>`;
       }
+      const hasWeb = r.openPorts.some((p) => WEB_PORTS.includes(p.port));
+      const web = hasWeb ? `<button type="button" class="btn btn-secondary btn-sm open-web" data-ip="${esc(r.ip)}" data-ports="${esc(r.openPorts.map((p) => p.port).join(','))}" title="Open this device's web page in your browser">Open web</button>` : '';
       return `
         <li class="scan-result-item">
           <div class="scan-main"><span class="mono scan-ip">${esc(r.ip)}</span><span class="scan-sub">${sub}</span></div>
           <div class="scan-chips">${chips}</div>
-          <div class="scan-actions">${action}</div>
+          <div class="scan-actions">${web}${action}</div>
         </li>`;
     }).join('');
 
+    wireOpenWeb(list);
     list.querySelectorAll('.add-port').forEach((btn) => {
       btn.addEventListener('click', () => addFromScan(results[Number(btn.dataset.i)], Number(btn.dataset.port)));
     });
