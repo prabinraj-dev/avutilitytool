@@ -74,13 +74,11 @@
   function rowHtml(d) {
     return `
       <tr data-id="${esc(d.id)}">
-        <td><span class="status-dot ${statusDotClass(d.status)}"></span>${esc(d.status || 'unknown')}</td>
-        <td>${esc(d.name)}</td>
+        <td class="name-cell"><div class="name-line"><span class="status-dot ${statusDotClass(d.status)}"></span><span>${esc(d.name)}</span></div><div class="info-sub">${esc(d.status || 'unknown')}${d.lastSeen ? ` \u00B7 seen ${esc(new Date(d.lastSeen).toLocaleTimeString())}` : ''}</div></td>
         <td class="mono">${esc(d.ip)}:${esc(d.port)}<div class="info-sub">${esc(String(d.protocol).toUpperCase())}</div></td>
         <td class="info-cell">${infoHtml(d)}</td>
         <td><input type="text" class="room-input" data-id="${esc(d.id)}" list="roomOptions" value="${esc(d.room || '')}" placeholder="No room" aria-label="Room for ${esc(d.name)}" /></td>
-        <td>${d.lastSeen ? esc(new Date(d.lastSeen).toLocaleTimeString()) : '\u2014'}</td>
-        <td class="row-actions"><button class="btn btn-secondary btn-sm open-web" data-ip="${esc(d.ip)}" data-ports="${esc(d.port)}" title="Open this device's web page in your browser">Open web</button><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></td>
+        <td class="actions-cell"><div class="row-actions"><button class="btn btn-secondary btn-sm open-web" data-ip="${esc(d.ip)}" data-ports="${esc(d.port)}" title="Open this device's web page in your browser">Open web</button><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></div></td>
       </tr>`;
   }
 
@@ -93,13 +91,13 @@
     if (body.contains(document.activeElement) && document.activeElement.classList.contains('room-input')) return;
 
     if (!devices.length) {
-      body.innerHTML = '<tr><td colspan="7" class="scan-empty">No devices yet \u2014 add one above or run a scan.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="scan-empty">No devices yet \u2014 add one above or run a scan.</td></tr>';
       return;
     }
 
     const shown = roomFilter === NO_ROOM ? devices.filter((d) => !d.room) : roomFilter ? devices.filter((d) => d.room === roomFilter) : devices;
     if (!shown.length) {
-      body.innerHTML = '<tr><td colspan="7" class="scan-empty">No devices in this room yet \u2014 type the room name in a device\u2019s Room box, or add a device with this room.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="scan-empty">No devices in this room yet \u2014 type the room name in a device\u2019s Room box, or add a device with this room.</td></tr>';
     } else if (roomFilter) {
       body.innerHTML = shown.map(rowHtml).join('');
     } else {
@@ -110,7 +108,7 @@
       body.innerHTML = order.map((k) => {
         const list = groups.get(k);
         const online = list.filter((d) => d.status === 'online').length;
-        return `<tr class="room-group-row"><td colspan="7">${esc(k || 'No room')} <span class="info-sub">${online} of ${list.length} online</span></td></tr>${list.map(rowHtml).join('')}`;
+        return `<tr class="room-group-row"><td colspan="5">${esc(k || 'No room')} <span class="info-sub">${online} of ${list.length} online</span></td></tr>${list.map(rowHtml).join('')}`;
       }).join('');
     }
 
