@@ -288,7 +288,7 @@
         select.disabled = false;
         const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
         select.innerHTML = (rooms.length ? `<optgroup label="Rooms">${rooms.map((r) => opt(`room:${r}`, `${r} (${devices.filter((d) => d.room === r).length === 1 ? '1 device' : `${devices.filter((d) => d.room === r).length} devices`})`)).join('')}</optgroup>` : '')
-          + (devices.length ? `<optgroup label="Single device">${devices.map((d) => opt(`dev:${d.id}`, `${d.name} (${d.ip}:${d.port})`)).join('')}</optgroup>` : '');
+          + (devices.length ? `<optgroup label="Single device">${devices.map((d) => opt(`dev:${d.id}`, `${d.name} (${d.ip}${d.port ? `:${d.port}` : ', no port yet'})`)).join('')}</optgroup>` : '');
         let wanted = currentValue();
         if (!wanted) { try { wanted = localStorage.getItem(TARGET_KEY) || ''; } catch (e) { wanted = ''; } }
         if ([...select.options].some((o) => o.value === wanted)) select.value = wanted;

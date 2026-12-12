@@ -166,7 +166,16 @@ function registerIpcHandlers({
     try {
       const result = await getDetails({ ip: device.ip, port: device.port, vendorOf: await vendorLookup() });
       const still = store.listDevices().find((d) => d.id === deviceId);
-      if (still) store.updateDevice(deviceId, { info: { ...(result.summary || { reachable: false, checkedAt: Date.now() }), reading: false } });
+      if (still) {
+        const patch = { info: { ...(result.summary || { reachable: false, checkedAt: Date.now() }), reading: false } };
+        // No port given when it was added: use the control port the device was recognised on.
+        if (!still.port && result.summary && result.summary.controlPort) {
+          patch.port = Number(result.summary.controlPort);
+          patch.protocol = 'tcp';
+          patch.info.portFound = true;
+        }
+        store.updateDevice(deviceId, patch);
+      }
     } catch (e) {
       const still = store.listDevices().find((d) => d.id === deviceId);
       if (still) store.updateDevice(deviceId, { info: { ...(still.info || {}), reading: false, error: e.message, checkedAt: Date.now() } });
@@ -278,10 +287,19 @@ function registerIpcHandlers({
     return { ok: true, url, found: port !== null };
   });
 
-  ipcMain.handle('probe:searchWeb', (_e, { text }) => {
-    const q = String(text || '').replace(/[^\w .+\-/]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-    if (!q) return false;
-    shell.openExternal(`https://www.google.com/search?q=${encodeURIComponent(`${q} RS232 LAN control protocol commands`)}`);
+  // Web search for a device's control protocol or user manual, by brand and model.
+  ipcMain.handle('probe:searchWeb', (_e, { brand, model, text, kind }) => {
+    const clean = (v) => String(v || '').replace(/[^\w .+\-/]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    // Drop company suffixes so "Samsung Electronics Co., Ltd" searches as "Samsung"
+    const b = clean(brand).replace(/\b(co|corp|corporation|inc|ltd|llc|gmbh|limited|electronics|holdings|technology|technologies)\b\.?/gi, '').replace(/\s+/g, ' ').trim();
+    const m = clean(model);
+    const name = [b, m].filter(Boolean).join(' ') || clean(text);
+    if (!name) return false;
+    const subject = m ? `"${name}"` : name;
+    const q = kind === 'manual'
+      ? `${subject} user manual (pdf OR "installation guide" OR "owner's manual")`
+      : `${subject} (control protocol OR "RS-232" OR "IP control" OR "LAN control" OR "command list" OR "API")`;
+    shell.openExternal(`https://www.google.com/search?q=${encodeURIComponent(q)}`);
     return true;
   });
 
@@ -396,6 +414,7 @@ function registerIpcHandlers({
   ipcMain.handle('control:trigger', async (_e, { deviceId, command }) => {
     const device = store.listDevices().find((d) => d.id === deviceId);
     if (!device) return { success: false, error: 'Device not found' };
+    if (!device.port) return { success: false, error: `${device.name} has no control port yet \u2014 enter it on the Devices page (or use Details to find it)` };
     if (!command || !command.payload) return { success: false, error: 'No command mapped to this button yet \u2014 open "Edit command mapping"' };
     try {
       return await transmit(device, command);

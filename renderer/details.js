@@ -133,7 +133,8 @@
     result.matches.forEach((m, i) => lookupFor(m, $(`detailsLookup${i}`)));
     if (!result.matches.length) {
       const text = [result.vendor, (result.web[0] || {}).title].filter(Boolean).join(' ');
-      if (text) lookupFor({ fields: { manufacturer: result.vendor }, searchText: text, unrecognised: true }, $('detailsLookupNone'));
+      const sm2 = result.summary || {};
+      if (text || sm2.model) lookupFor({ fields: { manufacturer: sm2.manufacturer || result.vendor, model: sm2.model }, searchText: text, unrecognised: true }, $('detailsLookupNone'));
     }
   }
 
@@ -145,8 +146,11 @@
       profileId: m.profileId, manufacturer: m.fields.manufacturer, model: m.fields.model, context: m.context,
     });
     if (current !== request || !el.isConnected) return;
-    const searchText = m.searchText || [m.fields.manufacturer, m.fields.model].filter(Boolean).join(' ') || m.name;
-    const searchBtn = `<button type="button" class="btn btn-secondary btn-sm search-web">Search the web for its control protocol</button>`;
+    const sm = (current.result && current.result.summary) || {};
+    const search = { brand: m.fields.manufacturer || sm.manufacturer || '', model: m.fields.model || sm.model || '', text: m.searchText || m.name || '' };
+    const what = [search.brand, search.model].filter(Boolean).join(' ') || search.text;
+    const searchBtn = `<button type="button" class="btn btn-secondary btn-sm search-web" data-kind="protocol" title="${esc(`Search: ${what} control protocol`)}">Search control protocol</button>`
+      + `<button type="button" class="btn btn-secondary btn-sm search-web" data-kind="manual" title="${esc(`Search: ${what} user manual`)}">Search user manual</button>`;
     if (!r.online) {
       el.innerHTML = '<p class="details-offline"><strong>No internet connection.</strong> Control commands are looked up online, so they can\u2019t be loaded right now. The details above were read directly from the device.</p>';
       return;
@@ -164,7 +168,7 @@
       const add = el.querySelector('.add-only');
       if (add) add.addEventListener('click', (e) => addOnly(m, e.currentTarget));
     }
-    el.querySelector('.search-web').addEventListener('click', () => window.api.probe.searchWeb(searchText));
+    el.querySelectorAll('.search-web').forEach((b) => b.addEventListener('click', () => window.api.probe.searchWeb({ ...search, kind: b.dataset.kind })));
   }
 
   async function ensureDevice(m, port) {

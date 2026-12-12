@@ -134,3 +134,9 @@ Pushing code does **not** publish. A release is created only on purpose: open th
 Installed copies check every hour (and when you press **Check for updates**). When a newer version exists they show the version and what changed, and ask **"Do you want to update now?"**. Only after the user agrees does the app download, install and restart. Devices, mappings and settings are kept.
 
 The repository must stay public so installed apps can read its releases.
+
+### Adding a device without a port
+The Port in **Add device** is optional. Leave it empty when you don't know it yet: the device is saved, its status is checked by ping, and Get details looks for its control port and fills it in when the device is recognised. You can also type or change the port at any time in the device's row under Known devices.
+
+### Searching the web for a device
+In **Get details**, **Search control protocol** searches for the device's brand and model with control-protocol terms (RS-232, IP/LAN control, command list, API). **Search user manual** searches for the same brand and model's user manual.

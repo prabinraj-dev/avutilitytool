@@ -75,7 +75,7 @@
     return `
       <tr data-id="${esc(d.id)}">
         <td class="name-cell"><div class="name-line"><span class="status-dot ${statusDotClass(d.status)}"></span><span>${esc(d.name)}</span></div><div class="info-sub">${esc(d.status || 'unknown')}${d.lastSeen ? ` \u00B7 seen ${esc(new Date(d.lastSeen).toLocaleTimeString())}` : ''}</div></td>
-        <td class="mono">${esc(d.ip)}:${esc(d.port)}<div class="info-sub">${esc(String(d.protocol).toUpperCase())}</div></td>
+        <td class="mono addr-cell">${esc(d.ip)}<div class="port-line"><input type="number" class="port-input" data-id="${esc(d.id)}" min="1" max="65535" value="${esc(d.port || '')}" placeholder="port" aria-label="Port for ${esc(d.name)}" /><span class="info-sub">${esc(String(d.protocol).toUpperCase())}</span></div>${!d.port ? '<div class="info-sub port-missing">No port yet \u2014 Details can find it</div>' : (d.info && d.info.portFound ? '<div class="info-sub">Port found by Get details</div>' : '')}</td>
         <td class="info-cell">${infoHtml(d)}</td>
         <td><input type="text" class="room-input" data-id="${esc(d.id)}" list="roomOptions" value="${esc(d.room || '')}" placeholder="No room" aria-label="Room for ${esc(d.name)}" /></td>
         <td class="actions-cell"><div class="row-actions"><button class="btn btn-secondary btn-sm open-web" data-ip="${esc(d.ip)}" data-ports="${esc(d.port)}" title="Open this device's web page in your browser">Open web</button><button class="btn btn-secondary btn-sm details-device" data-id="${esc(d.id)}">Details</button><button class="btn btn-ghost btn-sm refresh-device" data-id="${esc(d.id)}" title="Read the device details again" ${d.info && d.info.reading ? 'disabled' : ''}>Refresh</button><button class="btn btn-ghost btn-sm remove-device" data-id="${esc(d.id)}">Remove</button></div></td>
@@ -88,7 +88,7 @@
     $('deviceCount').textContent = devices.length;
     renderRoomChips(devices);
     // don't redraw under someone typing a room name
-    if (body.contains(document.activeElement) && document.activeElement.classList.contains('room-input')) return;
+    if (body.contains(document.activeElement) && /room-input|port-input/.test(document.activeElement.className)) return;
 
     if (!devices.length) {
       body.innerHTML = '<tr><td colspan="5" class="scan-empty">No devices yet \u2014 add one above or run a scan.</td></tr>';
@@ -112,6 +112,19 @@
       }).join('');
     }
 
+    body.querySelectorAll('.port-input').forEach((input) => {
+      const save = async () => {
+        const device = AppState.devices.find((d) => d.id === input.dataset.id);
+        const n = parseInt(input.value, 10);
+        const port = n >= 1 && n <= 65535 ? n : null;
+        if (!device || (device.port || null) === port) return;
+        await window.api.devices.update(device.id, { port });
+        input.blur();
+        await refreshDevices();
+      };
+      input.addEventListener('change', save);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+    });
     body.querySelectorAll('.room-input').forEach((input) => {
       const save = async () => {
         const device = AppState.devices.find((d) => d.id === input.dataset.id);
@@ -211,7 +224,7 @@
       } else {
         action = hasAnyPort(r.ip)
           ? '<button type="button" class="btn btn-ghost btn-sm" disabled>Added</button>'
-          : `<button type="button" class="btn btn-ghost btn-sm add-manual" data-i="${i}">Add\u2026</button>`;
+          : `<button type="button" class="btn btn-ghost btn-sm add-noport" data-i="${i}" title="Add without a port; Get details looks for it">Add</button>`;
       }
       const hasWeb = r.openPorts.some((p) => WEB_PORTS.includes(p.port));
       const web = hasWeb ? `<button type="button" class="btn btn-secondary btn-sm open-web" data-ip="${esc(r.ip)}" data-ports="${esc(r.openPorts.map((p) => p.port).join(','))}" title="Open this device's web page in your browser">Open web</button>` : '';
@@ -233,6 +246,9 @@
         const next = r.openPorts.find((p) => !isKnown(r.ip, p.port));
         if (next) addFromScan(r, next.port);
       });
+    });
+    list.querySelectorAll('.add-noport').forEach((btn) => {
+      btn.addEventListener('click', () => addFromScan(results[Number(btn.dataset.i)], null));
     });
     list.querySelectorAll('.add-manual').forEach((btn) => {
       btn.addEventListener('click', () => {

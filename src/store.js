@@ -22,6 +22,8 @@ const DEFAULT_DATA = {
 // Everything is kept in one small JSON file under the OS's per-app data
 // directory. Fine for the device counts an AV closet deals with; swap this
 // class for a SQLite-backed one later without touching any of the IPC code.
+const validPort = (p) => { const n = parseInt(p, 10); return n >= 1 && n <= 65535 ? n : null; };
+
 class Store {
   constructor(userDataPath) {
     this.filePath = path.join(userDataPath, 'av-control-data.json');
@@ -54,7 +56,7 @@ class Store {
       id: crypto.randomUUID(),
       name: device.name || 'Untitled device',
       ip: device.ip,
-      port: parseInt(device.port, 10),
+      port: validPort(device.port), // empty until known (for example after Get details)
       protocol: device.protocol === 'udp' ? 'udp' : 'tcp',
       room: device.room || '',
       status: 'unknown',

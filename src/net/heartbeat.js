@@ -32,7 +32,7 @@ class HeartbeatManager extends EventEmitter {
 
   async checkOne(device) {
     try {
-      if (this.method === 'icmp') {
+      if (this.method === 'icmp' || !device.port) { // no port known yet: ping instead
         return (await pingHost(device.ip, this.timeoutMs)) ? 'online' : 'offline';
       }
       if (device.protocol === 'udp' || this.method === 'udp') {

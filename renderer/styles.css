@@ -302,6 +302,10 @@ textarea { resize: vertical; font-family: var(--mono); }
 #deviceTableBody td { padding: 8px 8px; vertical-align: middle; }
 .device-table th { white-space: nowrap; }
 .name-cell { min-width: 150px; }
+.addr-cell { min-width: 120px; }
+.port-line { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.port-input { width: 74px; padding: 3px 6px; font-size: 12px; font-family: var(--mono); }
+.port-missing { color: var(--status-unresponsive); }
 .name-line { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .name-line .status-dot { flex: none; margin: 0; }
 .actions-cell { width: 1%; white-space: nowrap; }

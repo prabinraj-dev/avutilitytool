@@ -70,7 +70,7 @@
     dropdownSignature = signature;
 
     const previous = select.value;
-    const deviceOptions = devices.map((d) => `<option value="dev:${esc(d.id)}">${esc(d.name)} — ${esc(d.protocol.toUpperCase())} ${esc(d.ip)}:${esc(d.port)}</option>`).join('');
+    const deviceOptions = devices.map((d) => `<option value="dev:${esc(d.id)}">${esc(d.name)} — ${esc(d.protocol.toUpperCase())} ${esc(d.ip)}${d.port ? `:${esc(d.port)}` : ' (no port yet)'}</option>`).join('');
     const serialOptions = state.serialPorts.map((p) => `<option value="ser:${esc(p.path)}">${esc(p.path)}${p.description ? ` — ${esc(p.description)}` : ''}</option>`).join('');
     select.innerHTML = '<option value="manual">Manual entry…</option>'
       + (deviceOptions ? `<optgroup label="Saved devices (TCP / UDP)">${deviceOptions}</optgroup>` : '')
@@ -99,7 +99,7 @@
       if (!device) return;
       setMode(device.protocol === 'udp' ? 'udp' : 'tcp');
       $('linkIp').value = device.ip;
-      $('linkPort').value = device.port;
+      $('linkPort').value = device.port || '';
     } else if (value.startsWith('ser:')) {
       setMode('serial');
       $('serialPath').value = value.slice(4);

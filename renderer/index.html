@@ -64,7 +64,7 @@
             <form id="addDeviceForm" class="form-grid">
               <label>Name<input type="text" name="name" required placeholder="Boardroom display" /></label>
               <label>IP address<input type="text" name="ip" required placeholder="192.168.1.50" /></label>
-              <label>Port<input type="number" name="port" required placeholder="23" min="1" max="65535" /></label>
+              <label>Port <span class="pill-hint">optional</span><input type="number" name="port" placeholder="if known, e.g. 23" min="1" max="65535" /></label>
               <label>Protocol
                 <select name="protocol">
                   <option value="tcp">TCP/IP</option>

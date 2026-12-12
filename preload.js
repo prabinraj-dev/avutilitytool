@@ -45,7 +45,7 @@ contextBridge.exposeInMainWorld('api', {
     applyCommands: (params) => ipcRenderer.invoke('probe:applyCommands', params),
     lookup: (params) => ipcRenderer.invoke('probe:lookup', params),
     refreshDevice: (deviceId) => ipcRenderer.invoke('probe:refreshDevice', deviceId),
-    searchWeb: (text) => ipcRenderer.invoke('probe:searchWeb', { text }),
+    searchWeb: (params) => ipcRenderer.invoke('probe:searchWeb', typeof params === 'string' ? { text: params } : params),
     onProgress: subscribe('probe:progress'),
   },
   link: {
